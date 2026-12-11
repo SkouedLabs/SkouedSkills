@@ -1,0 +1,55 @@
+# {{PROJECT_NAME}}
+
+<One sentence: what it does and for whom.>
+
+## Architecture
+```mermaid
+flowchart LR
+  User --> Frontend --> Backend --> PostgreSQL
+```
+
+## Quick Start
+```bash
+git clone <repo> && cd {{PROJECT_SLUG}}
+cp .env.example .env          # set BOOTSTRAP_ADMIN_PASSWORD
+docker compose up -d
+```
+Equivalent: `podman compose up -d` (rootless). Open http://127.0.0.1:8080.
+
+Features are described in [docs/specification.md](docs/specification.md). This skeleton provides the stack, the containers, the health endpoint and the test setup.
+
+## Configuration
+| Variable | Default | Description |
+|---|---|---|
+| `POSTGRES_PASSWORD` | generated in `.env` | Database password (development only; production uses secret files) |
+| `BOOTSTRAP_ADMIN_USERNAME` | `admin` | First administrator, created on first start only |
+| `BOOTSTRAP_ADMIN_PASSWORD` | none, required on first run | First administrator password |
+| `BACKEND_ADMIN_MFA_ENFORCED` | `false` | Require MFA for administrators. Set `true` in production |
+
+## Development
+| Command | Purpose |
+|---|---|
+| `docker compose up -d` | Start the stack |
+| `docker compose logs -f backend` | Follow backend logs |
+| `docker compose run --rm backend pytest` | Backend tests |
+| `docker compose run --rm backend ruff check .` | Backend lint |
+| `docker compose run --rm frontend npm test` | Frontend tests |
+| `docker compose exec backend python -m app.cli check-config` | Validate configuration |
+| `docker compose down` | Stop the stack |
+
+## Deployment
+Production requires, at minimum:
+- TLS terminated by a reverse proxy in front of the frontend (see `deploy/nginx/nginx.conf`).
+- Images pinned by digest, secrets from files (`*_FILE` variables), not from `.env`.
+- `BACKEND_ADMIN_MFA_ENFORCED=true`, and the bootstrap variables removed after the first login.
+
+## Project Structure
+```
+backend/      FastAPI application, CLI, tests
+frontend/     React + TypeScript (Vite), served by Nginx in production
+deploy/       Nginx configuration
+docs/         Specification and threat model
+```
+
+## License
+<one line>

@@ -32,12 +32,12 @@ Do not write application code yet. List every decision or ambiguity you need me 
 
 ### Phase 2 — Foundation
 ```text
-Implement the foundation: Makefile with all standard targets, docker-compose.yml based on the
-reference template, Dockerfiles, secret bootstrap, Nginx config, backend app
-factory with config/logging/db/health, Alembic setup, frontend AppShell with sidebar, top bar,
+Implement the foundation: docker-compose.yml based on the reference template (Python 3.14,
+Node 26, PostgreSQL 18), Dockerfiles, secret bootstrap, Nginx config, backend app
+factory with config/logging/db/health and the admin CLI, Alembic setup, frontend AppShell with sidebar, top bar,
 theme, i18n (en), error and empty states, .gitignore, .dockerignore, .env.example, pre-commit.
 ```
-**Done when:** on a clean clone `docker compose up -d` works on the first try without `.env` or `make`, the same with `podman compose up -d` rootless, `https://localhost:8443` shows the empty shell, `make lint test` pass, `docker compose exec backend id` is not root.
+**Done when:** on a clean clone `cp .env.example .env`, `BOOTSTRAP_ADMIN_PASSWORD` set, then `docker compose up -d` works on the first try, the same with `podman compose up -d` rootless, the empty shell is served, `docker compose run --rm backend ruff check .` and `docker compose run --rm backend pytest` pass, `docker compose exec backend id` is not root.
 
 ### Phase 3 — Identity
 ```text
@@ -47,7 +47,7 @@ password reset, session list/revoke, RBAC with deny-by-default route permissions
 groups admin pages, audit trail with hash chaining. Add the authorization and auth tests from
 reference/security-tests.md.
 ```
-**Done when:** `make admin-password` + first login forces reset and MFA; the generated authorization tests cover every route.
+**Done when:** the bootstrap admin from `.env` signs in and is forced to change its password; with `BACKEND_ADMIN_MFA_ENFORCED=true` admin routes return 403 until MFA is enrolled; the generated authorization tests cover every route.
 
 ### Phase 4 — Wiki Core
 ```text
@@ -71,7 +71,7 @@ SMTPS and webhooks with SSRF validation and "Send test", PII masking toggle, aud
 filters and export, scheduled jobs (trash purge, inactive accounts, token cleanup, encrypted backups),
 embedded help from docs/help for users and admins.
 ```
-**Done when:** a webhook to `http://169.254.169.254/` is rejected; `make restore-test` restores a backup.
+**Done when:** a webhook to `http://169.254.169.254/` is rejected; `docker compose exec backend python -m app.cli ops restore-test` restores a backup.
 
 ### Phase 7 — Optional Extensions
 Pick only what you need, one per session:
@@ -90,8 +90,8 @@ Expose the user and admin MCP endpoints with tools search_pages, read_page, crea
 
 ### Phase 8 — Hardening & README
 ```text
-Run make scan and make sbom, fix findings, complete the security test matrix, run OWASP ZAP baseline,
-then generate the screenshots with make screenshots and write README.md from the project-blueprint
+Run the security scan and SBOM commands (`docker compose --profile security run --rm scanner` and `... sbom`), fix findings, complete the security test matrix, run OWASP ZAP baseline,
+then generate the screenshots with `docker compose --profile ops run --rm screenshots` and write README.md from the project-blueprint
 template with the real screenshots, scan results and dates.
 ```
 **Done when:** no critical/high CVE without written justification, README ≤ 150 lines with real screenshots, every README command works on a fresh clone.

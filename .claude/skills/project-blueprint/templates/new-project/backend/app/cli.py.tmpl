@@ -1,0 +1,33 @@
+"""Administrative commands, run inside the backend container.
+
+Example: docker compose exec backend python -m app.cli --help
+"""
+
+import argparse
+import sys
+from collections.abc import Sequence
+
+from app.core.config import get_settings
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="app.cli", description="{{PROJECT_NAME}} administration")
+    subcommands = parser.add_subparsers(dest="command", required=True)
+    subcommands.add_parser("check-config", help="Print the effective configuration summary")
+    return parser
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    if args.command == "check-config":
+        settings = get_settings()
+        print(
+            f"environment={settings.environment} "
+            f"admin_mfa_enforced={settings.admin_mfa_enforced}"
+        )
+        return 0
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

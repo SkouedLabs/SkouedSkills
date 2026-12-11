@@ -1,6 +1,6 @@
 # Security Test Matrix
 
-Every generated project ships these tests in `backend/tests/security/`. They run in `make test` and fail the build.
+Every generated project ships these tests in `backend/tests/security/`. They run with `docker compose run --rm backend pytest` and fail the build.
 
 ## Authorization (generated over all routes)
 Enumerate the application's routes and parametrize, so a new route is tested automatically:
@@ -34,7 +34,11 @@ def test_admin_route_forbidden_to_user(client_as_user, route):
 | Auth | Password change | other sessions revoked |
 | Auth | Reset token reused or expired | rejected |
 | Auth | TOTP code reused | rejected |
-| Auth | Admin without MFA | cannot access admin routes |
+| Auth | Admin without MFA, `BACKEND_ADMIN_MFA_ENFORCED=true` | 403 on `/api/v1/admin/*` until enrollment |
+| Auth | Admin without MFA, enforcement `false` (development) | admin routes reachable, first login not blocked |
+| Bootstrap | First start, no admin, empty `BACKEND_BOOTSTRAP_ADMIN_PASSWORD` | startup fails with explicit error |
+| Bootstrap | Second start, admin already exists | bootstrap password ignored, no new account |
+| Admin CLI | `admin set-password` with the password in argv | rejected; only `--password-stdin` or `--password-file` accepted |
 | SSO config | Admin API update of a setting defined by env | 409, value unchanged |
 | SSO config | GET of OIDC/LDAP settings | secrets never returned |
 | SSO config | Invalid `BACKEND_OIDC_*` value at startup | startup fails with explicit error |

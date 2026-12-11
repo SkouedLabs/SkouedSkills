@@ -21,10 +21,10 @@ flowchart LR
 ## Quick Start
 ```bash
 git clone <repo> && cd <project>
+cp .env.example .env          # set BOOTSTRAP_ADMIN_PASSWORD
 docker compose up -d
 ```
-Equivalents: `make up`, `podman compose up -d` (rootless).
-Open https://localhost:8443 (self-signed certificate) — first admin password: `docker compose exec backend python -m app.cli admin-password`.
+Equivalent: `podman compose up -d` (rootless). Open http://127.0.0.1:8080 and sign in as `BOOTSTRAP_ADMIN_USERNAME` with `BOOTSTRAP_ADMIN_PASSWORD`; you are asked to change the password at first login.
 
 ## Deployment
 | Target | Commands |
@@ -52,7 +52,9 @@ Full spec: `/api/v1/openapi.json` (admin only in production).
 ## Development
 | Command | Purpose |
 |---|---|
-| `make dev` | ... |
+| `docker compose up -d` | Start the stack |
+| `docker compose run --rm backend pytest` | Run backend tests |
+| `docker compose exec backend python -m app.cli --help` | Administrative commands |
 
 ## Project Structure
 <tree, depth 2 max>

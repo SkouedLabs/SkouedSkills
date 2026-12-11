@@ -111,7 +111,7 @@ Bind mounts are limited to read-only configuration files under `/etc/<app>/` (`:
 
 ## 9. Storage & Backups
 - Rootless storage in `/home/<app>/.local/share/containers/storage`; files inside volumes are owned by subordinate UIDs. Inspect them with `podman unshare` as the account, never `chown` them from the host.
-- Database backups use the engine's tool inside the container (`pg_dump` via `podman exec`) to an encrypted destination; volume-level backups with `podman volume export` while the service is stopped. Restore procedure tested (`make restore-test` equivalent documented in [operations.md](reference/operations.md)).
+- Database backups use the engine's tool inside the container (`pg_dump` via `podman exec`) to an encrypted destination; volume-level backups with `podman volume export` while the service is stopped. Restore procedure tested (documented in [operations.md](reference/operations.md)).
 - `podman system prune` scheduled for unused images only (`podman image prune -f`), never `--volumes`.
 
 ## 10. Logs & Monitoring

@@ -8,7 +8,7 @@ Description=myapp PostgreSQL
 ContainerName=myapp-db
 Pod=myapp.pod
 # ADAPT: image mirrored and signed in the internal registry, pinned by digest.
-Image=registry.example.com/mirror/postgres:17-alpine@sha256:0000000000000000000000000000000000000000000000000000000000000000
+Image=registry.example.com/mirror/postgres:18-alpine@sha256:0000000000000000000000000000000000000000000000000000000000000000
 # Runs directly as the image's postgres UID (70 on Alpine, 999 on Debian-based images).
 User=70:70
 

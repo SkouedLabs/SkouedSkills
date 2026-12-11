@@ -1,0 +1,26 @@
+:root {
+  --color-surface: #ffffff;
+  --color-text: #1a1a1a;
+  --color-primary: #2a5bd7;
+  --space-4: 4px;
+  --space-8: 8px;
+  --space-16: 16px;
+  --space-24: 24px;
+  --radius-sm: 4px;
+  --font-body: system-ui, sans-serif;
+  font-family: var(--font-body);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-surface: #141414;
+    --color-text: #f2f2f2;
+    --color-primary: #7a9cff;
+  }
+}
+
+body {
+  margin: 0;
+  background: var(--color-surface);
+  color: var(--color-text);
+}

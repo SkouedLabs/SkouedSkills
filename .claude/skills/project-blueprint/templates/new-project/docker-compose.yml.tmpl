@@ -1,0 +1,80 @@
+# Development stack. Production uses the hardened reference in the secure-app-scaffolder skill.
+name: {{PROJECT_SLUG}}
+
+x-hardening: &hardening
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  pids_limit: 200
+  ulimits:
+    core: 0
+  restart: unless-stopped
+
+services:
+  db:
+    image: postgres:18-alpine
+    <<: *hardening
+    read_only: true
+    user: "70:70"
+    environment:
+      POSTGRES_USER: app_owner
+      POSTGRES_DB: app
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+    tmpfs: [/tmp, /var/run/postgresql]
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    networks: [db_net]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "app_owner", "-d", "app"]
+      interval: 10s
+      retries: 5
+
+  backend:
+    build:
+      context: ./backend
+      target: dev
+    <<: *hardening
+    read_only: true
+    user: "10001:10001"
+    environment:
+      BACKEND_DB_HOST: db
+      BACKEND_DB_USER: app_owner
+      BACKEND_DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      BACKEND_BOOTSTRAP_ADMIN_USERNAME: ${BOOTSTRAP_ADMIN_USERNAME:-admin}
+      BACKEND_BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}
+      BACKEND_ADMIN_MFA_ENFORCED: ${BACKEND_ADMIN_MFA_ENFORCED:-false}
+    tmpfs: [/tmp]
+    networks: [backend_net, db_net]
+    healthcheck:
+      test: ["CMD", "python", "-m", "app.healthcheck"]
+      interval: 15s
+      retries: 3
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+      target: dev
+    <<: *hardening
+    # Vite writes its dependency cache inside the project, so the root filesystem stays writable in development.
+    user: "1000:1000"
+    tmpfs: [/tmp]
+    ports:
+      - "127.0.0.1:8080:8080"
+    networks: [frontend_net, backend_net]
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  db_data:
+
+networks:
+  frontend_net:
+  backend_net:
+    internal: true
+  db_net:
+    internal: true

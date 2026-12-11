@@ -1,0 +1,41 @@
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Node
+node_modules/
+dist/
+coverage/
+
+# Build and runtime data
+build/
+logs/
+*.sqlite
+*.db
+
+# IDE and OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# AI context and planning files (kept local)
+CLAUDE.md
+CLAUDE.local.md
+AGENTS.md
+.claude/
+docs/specification.md
+docs/progress.md

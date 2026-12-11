@@ -10,6 +10,7 @@ Skills live in `.claude/skills/<name>/SKILL.md`. Before any task, load every ski
 | Production deployment with rootless Podman / Quadlet | `rootless-quadlet-deploy` |
 | Pre-production, cleanup, secrets, PII | `deep-cleanup` |
 | Project structure, README, code style, frontend layout & UX | `project-blueprint` |
+| Starting a new project, specification, project CLAUDE.md | `project-discovery` |
 
 `project-blueprint` applies to every task that creates or edits code, writes a README or touches the UI.
 

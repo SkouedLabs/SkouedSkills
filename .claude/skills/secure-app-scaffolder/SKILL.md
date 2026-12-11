@@ -25,11 +25,11 @@ Layout, README and UI follow the `project-blueprint` skill. Security rules in th
 
 ## 1. Containers & Runtime
 - **Rootless:** every image ends with a numeric `USER` (e.g. `USER 10001:10001`), including the web server (`nginxinc/nginx-unprivileged`, port > 1024).
-- **Minimal, pinned images:** multi-stage builds; runtime stage is distroless or slim with no shell, compiler or package manager; dev dependencies excluded. Base images pinned by digest. Latest stable Python.
+- **Minimal, pinned images:** multi-stage builds; runtime stage is distroless or slim with no shell, compiler or package manager; dev dependencies excluded. Default bases: `python:3.14-slim` (backend), `node:26-alpine` (frontend build), `postgres:18-alpine` (database), `nginxinc/nginx-unprivileged` (frontend runtime). Tags are used in development; every image is pinned by digest before production.
 - **Hardening:** `read_only`, `tmpfs` for writable paths, `cap_drop: [ALL]`, `no-new-privileges`, runtime default seccomp profile (never `unconfined`), `pids_limit`, memory limits, healthchecks, core dumps disabled (`ulimits: core: 0`). Only the reverse proxy publishes ports; the database network is `internal: true`. Never mount the Docker/Podman socket.
 - **No sub-processes:** no `subprocess`, `os.system`, `shell=True`. Enforced by: no shell in the image, a SAST rule, and an in-process seccomp filter denying `execve`/`execveat` loaded in each worker after startup (a container-level deny would prevent the entrypoint itself from starting).
-- **First-run guarantee:** on a clean clone, `docker compose up` (also `docker-compose up` and `podman compose up`) works on the first try: no `.env`, no manual step, no prerequisite other than the container engine. Images build automatically (`build:`), only Compose Specification features supported by Docker Compose v2 and podman-compose are used, no host paths outside the repository, published ports > 1024, no CPU limits (unavailable in many rootless cgroup setups). `make up` is a thin wrapper around the same command.
-- **No hardcoded secrets:** A one-shot `init` service generates secrets into a named volume (`0600`) consumed through `*_FILE` variables. Secrets are read from files, not environment variables, in production.
+- **First-run guarantee:** on a clean clone, `cp .env.example .env`, set `BOOTSTRAP_ADMIN_PASSWORD`, then `docker compose up -d` (also `podman compose up -d`) works on the first try, with no other manual step and no prerequisite other than the container engine. Images build automatically (`build:`), only Compose Specification features supported by Docker Compose v2 and podman-compose are used, no host paths outside the repository, published ports > 1024, no CPU limits (unavailable in many rootless cgroup setups). No Makefile is required.
+- **No hardcoded secrets:** A one-shot `init` service generates secrets into a named volume (`0600`) consumed through `*_FILE` variables. Secrets are read from files, not environment variables, in production. Development only: secrets live in a gitignored `.env` (the project generator writes a random database password there; the operator sets the bootstrap admin password).
 - **Air-gapped:** all JS/CSS/fonts/icons bundled; no CDN, runtime download or telemetry. Dependencies come from an internal mirror (Nexus, Artifactory, devpi, Verdaccio) when building offline.
 - **Vault-ready:** a single secrets provider abstraction (`file` default, `vault`/`sops` in production).
 - **Internal TLS:** backend ↔ database over TLS; optional mTLS between services.
@@ -38,8 +38,8 @@ Layout, README and UI follow the `project-blueprint` skill. Security rules in th
 - **Locked dependencies:** commit lockfiles; `npm ci`, `uv sync --frozen` or `pip install --require-hashes`. `.npmrc` with `ignore-scripts=true` unless a package requires install scripts (allowlist).
 - **Pre-build gate:** `npm audit --audit-level=high` and `pip-audit` fail the build on exit code > 0.
 - **SAST & secrets:** pre-commit with `ruff`, `bandit`/`semgrep`, `eslint` (+ `eslint-plugin-security`), `gitleaks`.
-- **Image scans (`make scan`):** `trivy image` (CVEs + secrets + misconfig), `trivy config` on Dockerfiles and compose, `oscap-podman` (or `oscap-docker`) against the CIS profile of the base OS.
-- **SBOM & signing (`make sbom`):** CycloneDX SBOM (Trivy or Syft), images signed with `cosign` (key-based for offline), SBOM attached as an attestation; deployment verifies the signature.
+- **Image scans (`docker compose --profile security run --rm scanner`):** `trivy image` (CVEs + secrets + misconfig), `trivy config` on Dockerfiles and compose, `oscap-podman` (or `oscap-docker`) against the CIS profile of the base OS. Scanners run as containers, so the command works from any host.
+- **SBOM & signing (`docker compose --profile security run --rm sbom`):** CycloneDX SBOM (Trivy or Syft), images signed with `cosign` (key-based for offline), SBOM attached as an attestation; deployment verifies the signature.
 - **DAST (optional, recommended):** OWASP ZAP baseline against the running stack in CI.
 - **Updates:** Renovate/Dependabot (or an equivalent offline review) on a fixed cadence.
 
@@ -89,7 +89,7 @@ Layout, README and UI follow the `project-blueprint` skill. Security rules in th
 - **PII masking:** middleware toggled from the Admin UI.
 - **Tamper-evident audit trail:** append-only table (runtime role has `INSERT`/`SELECT` only), each row chained with the previous row's hash, forwarded to syslog. Covers sign-ins, failures, MFA changes, role changes, config changes, exports, API keys, honeytoken hits; records user, IP, user agent, UTC time and before/after values.
 - **Admin dashboard:** usage statistics, errors, honeytoken alerts, blocked IPs.
-- **Scheduled hygiene:** disable inactive accounts, purge expired tokens/sessions/idempotency keys, daily encrypted backups (key separate from the backup), retention policy and a tested restore procedure (`make restore-test`).
+- **Scheduled hygiene:** disable inactive accounts, purge expired tokens/sessions/idempotency keys, daily encrypted backups (key separate from the backup), retention policy and a tested restore procedure (`docker compose exec backend python -m app.cli ops restore-test`).
 - **Personal data (GDPR):** retention periods per data type, user data export and deletion, purge jobs.
 
 ## 8. Authentication, Identity & Active Defense
@@ -98,9 +98,11 @@ Layout, README and UI follow the `project-blueprint` skill. Security rules in th
 - **Password reset:** single-use random token stored hashed, 30 min expiry, same response whether the account exists or not, all sessions revoked after reset.
 - **Sessions:** server-side, cookie `__Host-session` (`HttpOnly; Secure; SameSite=Lax; Path=/`), ID rotated at login and privilege change, users can list and revoke their active sessions. No JWT in browser storage; if JWTs are used service-to-service: algorithm pinned, `none` refused, `aud`/`iss`/`exp` checked, short lifetime.
 - **Admin sessions:** 1 h idle, 8 h absolute, re-authentication for destructive actions.
-- **MFA:** TOTP (hashed recovery codes, replay of the same code refused) and WebAuthn/Passkeys. **MFA mandatory for admin accounts.**
+- **MFA:** TOTP (hashed recovery codes, replay of the same code refused) and WebAuthn/Passkeys. **MFA is mandatory for admin accounts in production** (`BACKEND_ADMIN_MFA_ENFORCED=true`). It is not enforced on the first run by default, so the bootstrap admin can sign in and enroll afterwards (see Bootstrap admin below).
 - **Context detection:** admin sign-ins from unknown IP/device trigger a "New sign-in" notification and restrict destructive rights until MFA confirmation.
-- **Bootstrap admin:** random password generated on first boot, readable once via `make admin-password`, forced reset + MFA enrollment at first login.
+- **Bootstrap admin:** the first administrator is defined in the Compose file from `.env`: `BACKEND_BOOTSTRAP_ADMIN_USERNAME` (from `BOOTSTRAP_ADMIN_USERNAME`, default `admin`) and `BACKEND_BOOTSTRAP_ADMIN_PASSWORD` (from `BOOTSTRAP_ADMIN_PASSWORD`). Applied only when no administrator exists. The backend refuses to start on a first run with an empty password or one that fails the password policy (§8), and never logs it. The account must change its password at first login.
+- **Admin MFA enforcement:** `BACKEND_ADMIN_MFA_ENFORCED` defaults to `false` so the first login is not blocked. When `true`, an administrator without a verified second factor gets `403` on `/api/v1/admin/*` and is redirected to MFA enrollment. **Production must set it to `true`**, use `BACKEND_BOOTSTRAP_ADMIN_PASSWORD_FILE` instead of the plain variable, and remove the bootstrap variables after the first login.
+- **Admin CLI:** `admin create`, `admin set-password` and `admin reset-mfa` run through `docker compose exec` (or `podman compose exec`). The password comes from stdin or a file, never from the command line.
 - **Break-glass account (optional):** local admin usable when SSO is down, disabled by default, every use raises a critical alert.
 - **SSO:** OIDC code flow + PKCE, `state` and `nonce` validated, ID token signature/`aud`/`iss` checked; LDAPS or StartTLS with certificate verification, LDAP filter values escaped (LDAP injection). Directory groups mapped to roles.
 - **SSO configuration, two equivalent sources:** every OIDC and LDAP(S) setting (enable flag, issuer/server URL, client ID, scopes, bind DN, base DN, user/group filters, CA bundle, group-to-role mapping, auto-provisioning) can be set **either** from the Admin UI **or** from environment variables (`BACKEND_OIDC_*`, `BACKEND_LDAP_*`).
@@ -130,14 +132,14 @@ The README follows the `project-blueprint` template. Its **Security** section co
 - The Nginx configuration in a collapsed `<details>` block, identical to `deploy/nginx/nginx.conf` (based on [reference/nginx.conf](reference/nginx.conf)).
 
 ## 12. Pre-Production Cleanup
-- `make clean-prod` (calls `scripts/clean-prod.sh`) after human validation: removes mock data and dummy seeds, runs `gitleaks` on tree and history, fails on any finding. Details in the `deep-cleanup` skill.
+- `docker compose --profile ops run --rm clean-prod` (runs `scripts/clean_prod.py` in a container with the repository mounted) after human validation: removes mock data and dummy seeds, runs `gitleaks` on tree and history, fails on any finding. Details in the `deep-cleanup` skill.
 
 ## Expected Output
 1. Directory tree (per `project-blueprint`) and `docs/security/threat-model.md`.
 2. `docker-compose.yml`, Dockerfiles, Nginx config.
 3. Authentication flow diagrams (Mermaid sequence: local, OIDC, MFA, reset).
 4. Logging/audit configuration.
-5. `Makefile` with `scan`, `sbom`, `clean-prod`, `restore-test`.
+5. Engine command reference (project-blueprint §1) covering `scan`, `sbom`, `clean-prod` and `restore-test`; an optional Makefile may only delegate to them.
 6. Security tests from [reference/security-tests.md](reference/security-tests.md).
 7. README following the blueprint template.
 
@@ -151,3 +153,5 @@ The README follows the `project-blueprint` template. Its **Security** section co
 - Honeytokens without trusted-proxy configuration block your own reverse proxy.
 - `verify=False`, `rejectUnauthorized: false`, `NODE_TLS_REJECT_UNAUTHORIZED=0` are forbidden; inject the internal CA instead.
 - Hiding a button is not authorization: every check is server-side.
+- A bootstrap admin password committed to git (in `.env`, `docker-compose.yml` or the README) is a blocking defect; `.env` stays gitignored and `.env.example` keeps empty values.
+- `BACKEND_ADMIN_MFA_ENFORCED=false` in a production configuration is a blocking defect. Development may keep it `false` only when the README says so.

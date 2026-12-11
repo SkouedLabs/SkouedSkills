@@ -36,7 +36,7 @@ Sanitizes a repository before production: no debug artifact, mock data, secret o
 - **Secrets:** API keys, passwords, JWT secrets, private keys, connection strings, tokens in `.npmrc`, `.pypirc`, `pip.conf`, `.docker/config.json`, `kubeconfig`, CI files. Replace with environment/secrets-provider references and add the variable to `.env.example` with a placeholder.
 - **Secrets in git history:** `gitleaks detect --source . --log-opts="--all"` (or `trufflehog git file://.`). Any secret found in history is compromised: report it and require rotation. Do NOT rewrite history; recommend `git filter-repo` to the user.
 - **PII:** no real names, emails, phones, addresses or IPs in code, fixtures, seeds, screenshots, logs or docs. Use `example.com`, `+33 1 00 00 00 00`, RFC 5737 IPs (`192.0.2.0/24`).
-- **Screenshots:** check `docs/screenshots/` for real names, emails, hostnames, IPs or internal URLs; regenerate with `make screenshots` if needed.
+- **Screenshots:** check `docs/screenshots/` for real names, emails, hostnames, IPs or internal URLs; regenerate with the screenshots command of the project README if needed.
 - **File metadata:** strip EXIF from images (`exiftool -all=`) and author/company metadata from PDF/Office files.
 - **Network:** no LAN (`192.168.x.x`, `10.x`, `172.16-31.x`), personal public IPs, internal hostnames, internal registry URLs or usernames in compose, configs, lockfiles, scripts or README. Use `127.0.0.1`, service names or environment variables.
 - **Git metadata:** report (do not change) personal emails used as commit authors if the repository will be published.
@@ -44,7 +44,8 @@ Sanitizes a repository before production: no debug artifact, mock data, secret o
 ## 4. Production Settings
 - Debug off (`DEBUG=False`, `NODE_ENV=production`, no `--reload`), dev dependencies absent from runtime images.
 - No source maps served, OpenAPI UI disabled or admin-only, no verbose error pages.
-- No default credentials; bootstrap admin uses a generated password + forced reset.
+- No default credentials: `.env` is not tracked, `.env.example` has empty values, `BOOTSTRAP_ADMIN_PASSWORD` and `POSTGRES_PASSWORD` are not in any tracked file or in git history, the bootstrap admin password has been changed at first login and the bootstrap variables removed.
+- `BACKEND_ADMIN_MFA_ENFORCED=true` in the production configuration (`secure-app-scaffolder` §8); report it as blocking if it is `false` or absent.
 - CORS allowlist contains no `localhost` entries in production config.
 - README checked against `project-blueprint`: no machine-specific paths, no outdated commands, scan dates up to date.
 

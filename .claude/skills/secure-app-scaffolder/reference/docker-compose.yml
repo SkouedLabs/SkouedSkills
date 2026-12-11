@@ -32,7 +32,7 @@ services:
     network_mode: none
 
   db:
-    image: postgres:17-alpine@sha256:<digest>
+    image: postgres:18-alpine@sha256:<digest>
     <<: *hardening
     user: "70:70"
     environment:
@@ -63,6 +63,12 @@ services:
       BACKEND_DB_HOST: db
       BACKEND_SECRETS_DIR: /run/secrets
       BACKEND_TRUSTED_PROXY_COUNT: "1"
+      # First-run administrator, applied only when no administrator exists.
+      # Production: replace BACKEND_BOOTSTRAP_ADMIN_PASSWORD by BACKEND_BOOTSTRAP_ADMIN_PASSWORD_FILE
+      # pointing to a secret, remove both after the first login, and set MFA enforcement.
+      BACKEND_BOOTSTRAP_ADMIN_USERNAME: ${BOOTSTRAP_ADMIN_USERNAME:-admin}
+      BACKEND_BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}
+      BACKEND_ADMIN_MFA_ENFORCED: ${BACKEND_ADMIN_MFA_ENFORCED:-false}
     tmpfs: [/tmp]
     volumes:
       - secrets:/run/secrets:ro

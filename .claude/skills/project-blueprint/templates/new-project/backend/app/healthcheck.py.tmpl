@@ -1,0 +1,18 @@
+"""Container health probe: exits 0 when the local health endpoint answers 200."""
+
+import sys
+import urllib.request
+
+HEALTH_URL = "http://127.0.0.1:8000/healthz"
+
+
+def main() -> int:
+    try:
+        with urllib.request.urlopen(HEALTH_URL, timeout=3) as response:
+            return 0 if response.status == 200 else 1
+    except OSError:
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

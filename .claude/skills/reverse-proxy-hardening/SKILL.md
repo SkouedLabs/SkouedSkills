@@ -132,12 +132,21 @@ Applies by default to Internet-exposed applications; details in [waf.md](referen
 - **Alternative:** CrowdSec (log-based scenarios, community blocklist, nftables bouncer, AppSec WAF) for fleets; one ban source per layer.
 - Country blocking only on explicit request with a documented reason.
 
+### 10.1 DDoS (ANSSI DDoS essentials v2.0)
+- **Limits of this host:** rate limits, Fail2ban and the WAF handle application-layer (L7) floods and slow attacks. A volumetric L3/L4 flood saturates the link before reaching Nginx: for a critical Internet-facing service, record in the deliverable whether the hosting provider or an operator offers anti-DDoS filtering upstream, and say so plainly when none exists.
+- **Layering:** network filtering (nftables, provider firewall) stays L3/L4 only and stateless where possible; L7 decisions belong to Nginx and the WAF, which also cap sessions and connections per client.
+- **Minimal exposure:** only 80/443 public; every other service (SSH, admin, monitoring) on separate addresses or a VPN, so administration stays reachable during an attack.
+- **Degraded mode:** a static maintenance page served by Nginx (`error_page 502 503 504`), and a documented switch to it.
+- **CDN or scrubbing service:** it terminates TLS and sees the traffic in clear. Use it only after the user accepts that for the data sensitivity level, and restrict the origin to the CDN ranges.
+- **Response procedure:** written and tested: provider contacts, who decides, what to switch, how to collect logs. During a noisy attack, check the other alerts: a DDoS may hide an intrusion.
+
 ## 11. OS Hardening Around the Proxy
 - **systemd sandbox** ([nginx-hardening.conf](reference/system/nginx-hardening.conf)) as a drop-in: `ProtectSystem=strict`, minimal `CapabilityBoundingSet`, `SystemCallFilter=@system-service`, `RestrictAddressFamilies`, `NoNewPrivileges`. Check with `systemd-analyze security nginx`; reload and log reopen must still work.
 - **sysctl** ([60-net-hardening.conf](reference/system/60-net-hardening.conf)): SYN cookies, larger backlogs, no redirects or source routing, reverse-path filtering, martian logging.
 - **Firewall:** default deny inbound; 80/443 open; SSH limited to admin ranges. UDP 443 only if HTTP/3 is explicitly enabled (not part of this baseline).
 - **SELinux (AlmaLinux):** stays `Enforcing`. Proxying needs a boolean (`httpd_can_network_relay` with the upstream port labeled `http_port_t`, or `httpd_can_network_connect`); custom paths are relabeled with `semanage fcontext` + `restorecon`. Never `setenforce 0` or `permissive` to make something work: read the AVC (`ausearch -m AVC -ts recent | audit2why`).
 - **AppArmor (Debian/Ubuntu):** no Nginx profile ships by default; do not claim one is active.
+- **Host baseline:** the rest of the host follows ANSSI-BP-028 v2 at level *intermediate* or higher, with the minimum set listed in `rootless-quadlet-deploy` §2 (packages, updates, services, MAC, sudo, auditd, integrity sealing). R79–R80 (harden, monitor and minimize exposed network services) are what this skill implements for Nginx.
 
 ## Expected Output
 1. Detected or assumed inputs (section 0), chosen package source with versions, and the **CVE gate result** (date, versions, advisories reviewed, applicable unfixed issues).

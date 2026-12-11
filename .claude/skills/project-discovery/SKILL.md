@@ -43,14 +43,14 @@ Then choose the mode:
    - **A. Purpose:** what the project does, for whom, the problem it solves, what "success" looks like.
    - **B. Users and roles:** who signs in, roles (admin, editor, viewer…), public pages, expected user count.
    - **C. Features:** the 5–8 core features, what is explicitly out of scope, what "first version done" means.
-   - **D. Data:** kinds of data, personal data (PII), retention, uploads (types and sizes), exports, backups, audit trail.
+   - **D. Data:** kinds of data, personal data (PII), retention, uploads (types and sizes), exports, backups, audit trail. Also the **sensitivity level** (1 not sensitive, 2 significant, 3 grave, 4 critical or classified; aggregating data can raise it) and any regulatory regime (health, finance, public sector). Level 4 is out of scope of these skills: stop and tell the user. Ask the **homologation** need, and for level 3 or an exposed service, the criticality and exposure that set the level (`secure-app-scaffolder/reference/anssi-baseline.md`). Ask who restores service after an incident: offline backup, restore tests, continuity and crisis contacts.
    - **E. Integrations:** SSO (OIDC or LDAP), SMTP, webhooks, external APIs, AI features (local LLM, RAG, MCP, agents).
    - **F. Deployment:** target (Docker, rootless Podman, Linux host with Quadlet), exposure (internet or internal), TLS, existing reverse proxy.
    - **G. Security measures:** for each skill that applies (section 4), ask which of its measures to implement. Use the measure list below, one question per skill, in one or two `AskUserQuestion` calls. Each question offers the default as the first option.
-     - `secure-app-scaffolder` (applies whenever there is a backend). Default: baseline applied (Argon2id, server-side sessions, zero-trust input validation, object-level authorization, audit log). Ask about: assurance level (ASVS L1, L2 or L3, default L2), SSO (OIDC or LDAPS), WebAuthn or passkeys, column-level encryption of personal data, honeytokens, file uploads, image signing and dual scanning (Trivy and OpenSCAP).
-     - `offline-llm-orchestrator` (only if an AI feature was chosen). Ask about: fully offline or outbound calls allowed, model integrity checks, prompt-injection and exfiltration defenses (default on), agent mode (default off), exposing an MCP server.
+     - `secure-app-scaffolder` (applies whenever there is a backend). Default: baseline applied (Argon2id, server-side sessions, zero-trust input validation, object-level authorization, audit log). Ask about: assurance level (ASVS L1, L2 or L3, default L2), dependency selection policy (maintained, widely used, licence-checked, pinned; AI-BOM for models), offline backups and `docs/security/continuity.md`, `SECURITY.md` and `security.txt`, SSO (OIDC or LDAPS), WebAuthn or passkeys, column-level encryption of personal data, honeytokens (decoy endpoints at scanner targets such as `/.env` or `/wp-admin`, blocking the source IP), file uploads, image signing and dual scanning (Trivy and OpenSCAP).
+     - `offline-llm-orchestrator` (only if an AI feature was chosen). Ask about: fully offline or outbound calls allowed, model integrity checks, prompt-injection and exfiltration defenses (default on), agent mode (default off; if on, the action classes autonomous, approval-required and forbidden, who approves, and call limits, per `offline-llm-orchestrator` §7.1), exposing an MCP server, and for RAG the retrieval authorization source and the deletion and retention rules.
      - `rootless-quadlet-deploy` (only if production runs on Linux). Ask about: rootless Podman Quadlet or Docker Compose only, nftables rules restricting published ports, signed and digest-pinned images.
-     - `reverse-proxy-hardening` (only if internet-exposed). Ask about: ModSecurity with OWASP CRS, Fail2ban, layered rate limiting, threat-feed blocklists.
+     - `reverse-proxy-hardening` (only if internet-exposed). Ask about: ModSecurity with OWASP CRS, Fail2ban, layered rate limiting, threat-feed blocklists, anti-DDoS needs (upstream filtering, degraded mode, response procedure).
      - `deep-cleanup`: no question. It is the release gate, recorded as a required step before the first production release.
      - Record each answer as one of three states: **applied**, **not applied** (with the user's reason), or **deferred** (with the milestone at which to decide). No measure is left out of the record.
    - **H. Stack:** propose the defaults (Python 3.14, Node.js 26, PostgreSQL 18, React + TypeScript + Vite) and ask only whether to change them; ask whether a frontend is needed at all.
@@ -69,10 +69,14 @@ If the user declines a measure that the skill marks as required for the chosen c
 | Any login | `secure-app-scaffolder` §8 (Argon2id, sessions, MFA for admins in production) |
 | More than one role | RBAC and object-level checks (`secure-app-scaffolder` §5) |
 | Personal data | Column encryption, retention periods, export and deletion (GDPR) |
+| Data sensitivity level 3 | MFA for every user in production, zero-trust ABAC (`secure-app-scaffolder` §5, §8), enhanced host hardening (`rootless-quadlet-deploy` §2), offline backup and continuity file, homologation dossier |
+| Data sensitivity level 4 | Out of scope: stop and tell the user |
+| Agent actions | Action classes and out-of-band approval, `offline-llm-orchestrator` §7.1 |
 | File uploads | `secure-app-scaffolder` §6 limits and magic-byte checks |
 | Local LLM or RAG | `offline-llm-orchestrator`, RAG isolation per user, no outbound calls |
 | MCP needed | `secure-app-scaffolder` §9 user and admin MCP endpoints |
 | Internet exposure | `reverse-proxy-hardening` in front of the app |
+| Frontend TLS not required by the user | Frontend serves both HTTP and TLS, per the `secure-app-scaffolder` reference. The reverse proxy (`reverse-proxy-hardening`) terminates TLS in production. Any choice to drop frontend TLS is an explicit deviation, recorded in the specification and `CLAUDE.md` |
 | Production on Linux | `rootless-quadlet-deploy` instead of plain Compose |
 | Frontend | `project-blueprint` §3 shell and page types |
 
@@ -82,7 +86,7 @@ Lean: aim for 2–4 pages. Describe what and why, not how. Every section is pres
 1. **Purpose:** problem, users, success criteria (3 bullets max).
 2. **Users and roles:** table role → permissions in plain words.
 3. **Features:** one entry per feature with a stable ID (`F1`, `F2`…), a user story, and acceptance criteria as checkable statements. IDs are what `docs/progress.md` tracks.
-4. **Data:** entities (plain names), personal data flagged, retention per type, uploads, exports.
+4. **Data:** entities (plain names), personal data flagged, sensitivity level (1–3) and homologation level, retention per type, uploads, exports.
 5. **Integrations:** each external system, direction, authentication method, offline constraints.
 6. **Non-functional:** languages, browsers, accessibility level, availability, offline requirement.
 7. **Security measures:** one line per measure from batch G, each marked applied, not applied (with reason) or deferred (with milestone). Name the skill that provides it.

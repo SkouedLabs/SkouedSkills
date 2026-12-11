@@ -56,6 +56,7 @@ Forbidden: `--privileged`, `Network=host`, `PodmanArgs=--pid=host`/`--ipc=host`,
 - Unprivileged user namespaces enabled. On Ubuntu ≥ 23.10, `kernel.apparmor_restrict_unprivileged_userns=1` requires an AppArmor profile allowing `userns` for Podman's helpers; never set the sysctl to `0` globally.
 - `net.ipv4.ip_unprivileged_port_start` stays at `1024`: applications never bind privileged ports, the reverse proxy does.
 - The CVE gate of `reverse-proxy-hardening` ([cve-check.md](../reverse-proxy-hardening/reference/cve-check.md)) also covers `podman`, `crun`, `passt`, `netavark`, `aardvark-dns`, `conmon` and the kernel.
+- **Host hardening (ANSSI-BP-028 v2, [anssi-baseline.md](../secure-app-scaffolder/reference/anssi-baseline.md)):** level *intermediate* at least, *enhanced* when the application handles data of sensitivity level 3. Minimum set: only needed packages from signed official or mirrored repositories (R58–R60), automatic security updates (R61), unused services disabled (R62), SELinux enforcing or AppArmor profiles active (R37, R45, R46), sudo through a dedicated group with explicit commands and no negations (R38–R44), `umask 027` (R36), `/tmp` and `/var/tmp` `nosuid,nodev,noexec` (R28), persistent journald plus `auditd` rules covering admin actions, `/etc/containers/` and `/etc/subuid` (R71–R73), file integrity sealing (AIDE) of `/etc` and the Quadlet directories with the database stored off-host (R76, R77). On AlmaLinux/RHEL, check with the OpenSCAP `anssi_bp28_<level>` profile of the SCAP Security Guide; report the score, never invent it.
 
 ## 3. Service Account per Application
 - One regular account per application (`useradd --create-home --shell /usr/sbin/nologin --user-group <app>`), home in `/home/<app>` so SELinux home-directory contexts for container storage apply. Password locked, no sudo, no SSH access, no group membership beyond its own.
@@ -112,6 +113,7 @@ Bind mounts are limited to read-only configuration files under `/etc/<app>/` (`:
 ## 9. Storage & Backups
 - Rootless storage in `/home/<app>/.local/share/containers/storage`; files inside volumes are owned by subordinate UIDs. Inspect them with `podman unshare` as the account, never `chown` them from the host.
 - Database backups use the engine's tool inside the container (`pg_dump` via `podman exec`) to an encrypted destination; volume-level backups with `podman volume export` while the service is stopped. Restore procedure tested (documented in [operations.md](reference/operations.md)).
+- **Offline copy (ANSSI priority measures):** at least one recent backup is offline or immutable (pull-based backup server, object lock, removable media), so neither the service account nor root on this host can delete it.
 - `podman system prune` scheduled for unused images only (`podman image prune -f`), never `--volumes`.
 
 ## 10. Logs & Monitoring
@@ -141,4 +143,6 @@ Bind mounts are limited to read-only configuration files under `/etc/<app>/` (`:
 - `HealthCmd` runs inside the container: distroless images need a health binary or an HTTP check built into the application.
 - Ubuntu 24.04 / Podman 4.9 fallback: replace the `.pod` by a `myapp.network` with `Internal=true` for back-end services, publish `127.0.0.1:` on the front container only, and drop `Notify=healthy`.
 - `podman system reset` or `prune --volumes` as the account deletes production data.
+- ANSSI-BP-028 R28 lists `noexec` as optional for `/home`. Rootless container storage lives in `/home/<app>`, so `noexec` there breaks every container. Keep `/home` at `nosuid,nodev` and record the deviation.
+- The CIS or ANSSI host profiles may disable unprivileged user namespaces. Rootless Podman needs them: allow them (Ubuntu: AppArmor profile, section 2) instead of failing the deployment, and record the deviation.
 - Changing a Quadlet file requires `systemctl --user -M <app>@ daemon-reload` before the restart; otherwise the old generated unit keeps running.

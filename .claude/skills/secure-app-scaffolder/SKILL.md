@@ -10,8 +10,9 @@ Layout, README and UI follow the `project-blueprint` skill. Security rules in th
 
 ## Reference files (read when generating the matching artifact)
 - [reference/docker-compose.yml](reference/docker-compose.yml): hardened compose with secret bootstrap.
-- [reference/nginx.conf](reference/nginx.conf): reverse proxy with TLS 1.3, hybrid PQ, headers, rate limits.
+- [reference/nginx.conf](reference/nginx.conf): frontend web server with TLS 1.3 (hybrid PQ) on 8443 and plain HTTP on 8080, headers, rate limits.
 - [reference/security-tests.md](reference/security-tests.md): mandatory security test matrix.
+- [reference/anssi-baseline.md](reference/anssi-baseline.md): ANSSI documents, data sensitivity levels, homologation level matrix and where each measure is implemented.
 
 ## When to Use
 - Starting, scaffolding or architecting a new web application or service.
@@ -22,11 +23,15 @@ Layout, README and UI follow the `project-blueprint` skill. Security rules in th
 
 ## 0. Threat Model
 - Create `docs/security/threat-model.md` (≤ 1 page): assets, trust boundaries, actors, top risks (STRIDE) and the control mitigating each. Update it when a new trust boundary appears (upload, webhook, LLM, MCP).
+- **Data classification:** each data category gets an ANSSI sensitivity level (1–4) and its availability, integrity and confidentiality needs ([anssi-baseline.md](reference/anssi-baseline.md)). Classify the aggregated dataset, not only single fields. Level 4 (critical or classified) is out of scope: stop and tell the user.
+- **Homologation level:** criticality × exposure gives simplified, intermediate or reinforced (matrix in [anssi-baseline.md](reference/anssi-baseline.md)); record it with its justification. Reinforced requires a full risk analysis (EBIOS RM) beyond this page.
+- **Dependencies inventory:** external services the app relies on (SSO, SMTP, APIs, hosting, LLM server), with the behavior when each is down.
 
 ## 1. Containers & Runtime
 - **Rootless:** every image ends with a numeric `USER` (e.g. `USER 10001:10001`), including the web server (`nginxinc/nginx-unprivileged`, port > 1024).
 - **Minimal, pinned images:** multi-stage builds; runtime stage is distroless or slim with no shell, compiler or package manager; dev dependencies excluded. Default bases: `python:3.14-slim` (backend), `node:26-alpine` (frontend build), `postgres:18-alpine` (database), `nginxinc/nginx-unprivileged` (frontend runtime). Tags are used in development; every image is pinned by digest before production.
 - **Hardening:** `read_only`, `tmpfs` for writable paths, `cap_drop: [ALL]`, `no-new-privileges`, runtime default seccomp profile (never `unconfined`), `pids_limit`, memory limits, healthchecks, core dumps disabled (`ulimits: core: 0`). Only the reverse proxy publishes ports; the database network is `internal: true`. Never mount the Docker/Podman socket.
+- **ANSSI Docker sheet (ANSSI-FT-082):** one network per link (R5, e.g. `frontend_net`, `backend_net`, `db_net`), no host system paths, devices or sensitive files mounted (R1, R2, R15), rootless user namespace (R7), no capabilities (R8), memory and PID limits (R10), read-only root with tmpfs for non-persistent data (R12, R13), named volumes for persistent data (R14), logs exported by the engine (R16). A deviation is recorded in the threat model.
 - **No sub-processes:** no `subprocess`, `os.system`, `shell=True`. Enforced by: no shell in the image, a SAST rule, and an in-process seccomp filter denying `execve`/`execveat` loaded in each worker after startup (a container-level deny would prevent the entrypoint itself from starting).
 - **First-run guarantee:** on a clean clone, `cp .env.example .env`, set `BOOTSTRAP_ADMIN_PASSWORD`, then `docker compose up -d` (also `podman compose up -d`) works on the first try, with no other manual step and no prerequisite other than the container engine. Images build automatically (`build:`), only Compose Specification features supported by Docker Compose v2 and podman-compose are used, no host paths outside the repository, published ports > 1024, no CPU limits (unavailable in many rootless cgroup setups). No Makefile is required.
 - **No hardcoded secrets:** A one-shot `init` service generates secrets into a named volume (`0600`) consumed through `*_FILE` variables. Secrets are read from files, not environment variables, in production. Development only: secrets live in a gitignored `.env` (the project generator writes a random database password there; the operator sets the bootstrap admin password).
@@ -42,6 +47,9 @@ Layout, README and UI follow the `project-blueprint` skill. Security rules in th
 - **SBOM & signing (`docker compose --profile security run --rm sbom`):** CycloneDX SBOM (Trivy or Syft), images signed with `cosign` (key-based for offline), SBOM attached as an attestation; deployment verifies the signature.
 - **DAST (optional, recommended):** OWASP ZAP baseline against the running stack in CI.
 - **Updates:** Renovate/Dependabot (or an equivalent offline review) on a fixed cadence.
+- **Dependency selection (ANSSI OSS selection):** before adding a runtime dependency, check active maintenance and release history, a security contact and vulnerability process, patch speed, licence, its own dependency tree and known vulnerabilities. Prefer the standard library, fewer dependencies and memory-safe implementations. Check the exact package name (typosquatting). State the reason for each new runtime dependency in the change description.
+- **Source and pipeline integrity (ANSSI DevSecOps):** signed commits, MFA on the repository host, protected main branch. Production pipeline actions are administrative actions: separate production credentials, least privilege, no self-hosted runner exposed to the Internet, development and production pipelines separated.
+- **Environments:** one secret store per environment; development never holds production secrets or copies of production data.
 
 ## 3. Frontend (TypeScript)
 - **Location:** `/frontend` with its own `Dockerfile`, built as static assets served by unprivileged Nginx.
@@ -75,6 +83,7 @@ Layout, README and UI follow the `project-blueprint` skill. Security rules in th
 - **Object-level checks (IDOR/BOLA):** ownership or tenant check in the repository layer for every read/write by ID. Unauthorized access to an existing object returns `404`.
 - **Function-level checks:** admin routes under `/api/v1/admin/*` guarded by a single dependency, never by hiding UI only.
 - **Sensitive actions** (role changes, key creation, exports, deletion of users) require recent re-authentication; optional four-eyes approval for role escalation to admin.
+- **Zero-trust context (ANSSI Zero Trust; required from data level 3, optional otherwise):** the permission check also evaluates attributes (ABAC) on every request: resource sensitivity, session assurance (MFA done, session age), network origin and, when known, device. The policy is code in one module, fails closed, and its own availability is planned (break-glass account, §8).
 
 ## 6. File Uploads (if any)
 - Size limit at proxy and app level; allowlist of extensions **and** magic-byte check.
@@ -90,6 +99,8 @@ Layout, README and UI follow the `project-blueprint` skill. Security rules in th
 - **Tamper-evident audit trail:** append-only table (runtime role has `INSERT`/`SELECT` only), each row chained with the previous row's hash, forwarded to syslog. Covers sign-ins, failures, MFA changes, role changes, config changes, exports, API keys, honeytoken hits; records user, IP, user agent, UTC time and before/after values.
 - **Admin dashboard:** usage statistics, errors, honeytoken alerts, blocked IPs.
 - **Scheduled hygiene:** disable inactive accounts, purge expired tokens/sessions/idempotency keys, daily encrypted backups (key separate from the backup), retention policy and a tested restore procedure (`docker compose exec backend python -m app.cli ops restore-test`).
+- **Offline backups (ANSSI priority measures):** at least one recent copy is offline or immutable, so it cannot be deleted or encrypted with the credentials of the application host.
+- **Continuity:** `docs/security/continuity.md` lists the critical services, restore order, degraded mode, who decides in a crisis and the emergency contacts, also kept outside the system (paper). Required from homologation level intermediate.
 - **Personal data (GDPR):** retention periods per data type, user data export and deletion, purge jobs.
 
 ## 8. Authentication, Identity & Active Defense
@@ -98,7 +109,7 @@ Layout, README and UI follow the `project-blueprint` skill. Security rules in th
 - **Password reset:** single-use random token stored hashed, 30 min expiry, same response whether the account exists or not, all sessions revoked after reset.
 - **Sessions:** server-side, cookie `__Host-session` (`HttpOnly; Secure; SameSite=Lax; Path=/`), ID rotated at login and privilege change, users can list and revoke their active sessions. No JWT in browser storage; if JWTs are used service-to-service: algorithm pinned, `none` refused, `aud`/`iss`/`exp` checked, short lifetime.
 - **Admin sessions:** 1 h idle, 8 h absolute, re-authentication for destructive actions.
-- **MFA:** TOTP (hashed recovery codes, replay of the same code refused) and WebAuthn/Passkeys. **MFA is mandatory for admin accounts in production** (`BACKEND_ADMIN_MFA_ENFORCED=true`). It is not enforced on the first run by default, so the bootstrap admin can sign in and enroll afterwards (see Bootstrap admin below).
+- **MFA:** TOTP (hashed recovery codes, replay of the same code refused) and WebAuthn/Passkeys. **MFA is mandatory for admin accounts in production** (`BACKEND_ADMIN_MFA_ENFORCED=true`). It is not enforced on the first run by default, so the bootstrap admin can sign in and enroll afterwards (see Bootstrap admin below). From data sensitivity level 3 (§0), MFA is mandatory for every user in production.
 - **Context detection:** admin sign-ins from unknown IP/device trigger a "New sign-in" notification and restrict destructive rights until MFA confirmation.
 - **Bootstrap admin:** the first administrator is defined in the Compose file from `.env`: `BACKEND_BOOTSTRAP_ADMIN_USERNAME` (from `BOOTSTRAP_ADMIN_USERNAME`, default `admin`) and `BACKEND_BOOTSTRAP_ADMIN_PASSWORD` (from `BOOTSTRAP_ADMIN_PASSWORD`). Applied only when no administrator exists. The backend refuses to start on a first run with an empty password or one that fails the password policy (§8), and never logs it. The account must change its password at first login.
 - **Admin MFA enforcement:** `BACKEND_ADMIN_MFA_ENFORCED` defaults to `false` so the first login is not blocked. When `true`, an administrator without a verified second factor gets `403` on `/api/v1/admin/*` and is redirected to MFA enrollment. **Production must set it to `true`**, use `BACKEND_BOOTSTRAP_ADMIN_PASSWORD_FILE` instead of the plain variable, and remove the bootstrap variables after the first login.
@@ -112,7 +123,7 @@ Layout, README and UI follow the `project-blueprint` skill. Security rules in th
   - The Admin UI has a "Test connection" action (OIDC discovery + JWKS fetch, LDAP bind + sample group search) and every change is audited.
   - Every variable is listed in `.env.example` (commented, disabled by default) and in the README configuration table, so a fully headless deployment never needs the UI. SSO stays optional: the app starts with local auth when nothing is configured.
 - **API keys (inbound):** ≥ 32 random bytes, shown once, stored as SHA-256 hash with visible prefix, scoped, expiring, revocable, last-used date displayed.
-- **Honeytokens (optional):** fake endpoints and fake credentials (e.g. a decoy admin account) that block the source IP and raise a critical alert. Client IP read only from trusted proxies (configured proxy count). Admins can unblock from the UI.
+- **Honeytokens (optional):** decoy endpoints at well-known scanner targets (for example `/.env`, `/wp-admin`, `/phpmyadmin`, `/actuator`, `/.git/config`) that no legitimate client calls. Any request to one blocks the source IP and raises a critical alert. Rules: the decoy paths are reserved and must not collide with real routes; they are not linked from the UI, not listed in the OpenAPI schema, and not reported as errors in the logs beyond the audit entry; the decoy responds with a plain 404 so scanners see nothing special. Client IP read only from trusted proxies (configured proxy count). Admins can unblock from the UI.
 
 ## 9. MCP Endpoints (only if requested)
 Single source of truth for MCP; `offline-llm-orchestrator` refers to it.
@@ -130,6 +141,8 @@ The README follows the `project-blueprint` template. Its **Security** section co
 - **Security & Compliance Scans** table: tool, version, image digest, result (e.g. `0 critical / 2 high`), date (`YYYY-MM-DD`). Never invent results: write `Not run yet` if not run.
 - Deployment in ≤ 5 commands for Docker and rootless Podman.
 - The Nginx configuration in a collapsed `<details>` block, identical to `deploy/nginx/nginx.conf` (based on [reference/nginx.conf](reference/nginx.conf)).
+- Data sensitivity level and homologation level from the threat model, one line each.
+- A link to `SECURITY.md` (how to report a vulnerability). Internet-exposed apps also serve `/.well-known/security.txt` (RFC 9116).
 
 ## 12. Pre-Production Cleanup
 - `docker compose --profile ops run --rm clean-prod` (runs `scripts/clean_prod.py` in a container with the repository mounted) after human validation: removes mock data and dummy seeds, runs `gitleaks` on tree and history, fails on any finding. Details in the `deep-cleanup` skill.
@@ -155,3 +168,4 @@ The README follows the `project-blueprint` template. Its **Security** section co
 - Hiding a button is not authorization: every check is server-side.
 - A bootstrap admin password committed to git (in `.env`, `docker-compose.yml` or the README) is a blocking defect; `.env` stays gitignored and `.env.example` keeps empty values.
 - `BACKEND_ADMIN_MFA_ENFORCED=false` in a production configuration is a blocking defect. Development may keep it `false` only when the README says so.
+- A backup reachable and deletable with the application host's credentials is not an offline backup; ransomware deletes it first.

@@ -35,6 +35,8 @@ Sanitizes a repository before production: no debug artifact, mock data, secret o
 ## 3. Secrets, PII & Network
 - **Secrets:** API keys, passwords, JWT secrets, private keys, connection strings, tokens in `.npmrc`, `.pypirc`, `pip.conf`, `.docker/config.json`, `kubeconfig`, CI files. Replace with environment/secrets-provider references and add the variable to `.env.example` with a placeholder.
 - **Secrets in git history:** `gitleaks detect --source . --log-opts="--all"` (or `trufflehog git file://.`). Any secret found in history is compromised: report it and require rotation. Do NOT rewrite history; recommend `git filter-repo` to the user.
+- **Secrets in logs and artifacts:** scan application logs, CI logs, build output and test fixtures for tokens, passwords and keys, not only the source tree (ANSSI DevSecOps).
+- **Production data in non-production:** no dump, backup or fixture derived from production data in the repository, dev databases or test environments; when unavoidable, it is anonymized first (ANSSI sensitive data guide, level in `secure-app-scaffolder` §0).
 - **PII:** no real names, emails, phones, addresses or IPs in code, fixtures, seeds, screenshots, logs or docs. Use `example.com`, `+33 1 00 00 00 00`, RFC 5737 IPs (`192.0.2.0/24`).
 - **Screenshots:** check `docs/screenshots/` for real names, emails, hostnames, IPs or internal URLs; regenerate with the screenshots command of the project README if needed.
 - **File metadata:** strip EXIF from images (`exiftool -all=`) and author/company metadata from PDF/Office files.
@@ -47,6 +49,8 @@ Sanitizes a repository before production: no debug artifact, mock data, secret o
 - No default credentials: `.env` is not tracked, `.env.example` has empty values, `BOOTSTRAP_ADMIN_PASSWORD` and `POSTGRES_PASSWORD` are not in any tracked file or in git history, the bootstrap admin password has been changed at first login and the bootstrap variables removed.
 - `BACKEND_ADMIN_MFA_ENFORCED=true` in the production configuration (`secure-app-scaffolder` §8); report it as blocking if it is `false` or absent.
 - CORS allowlist contains no `localhost` entries in production config.
+- `SECURITY.md` (and `/.well-known/security.txt`, RFC 9116) exist with a working contact and no personal address.
+- From data sensitivity level 2 (`secure-app-scaffolder` §0): an offline backup exists, a restore test has been run and dated, and `docs/security/continuity.md` is present. Report as blocking if missing at level 3.
 - README checked against `project-blueprint`: no machine-specific paths, no outdated commands, scan dates up to date.
 
 ## 5. Ignore Files & Images (mandatory review)

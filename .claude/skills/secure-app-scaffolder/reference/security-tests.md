@@ -48,7 +48,8 @@ def test_admin_route_forbidden_to_user(client_as_user, route):
 | SSRF | Webhook to `http://169.254.169.254/` or `127.0.0.1` | rejected |
 | Export | Cell `=CMD()` | exported as `'=CMD()` |
 | Upload | Wrong magic bytes, oversized, path in name | rejected |
-| Honeytoken | Access to trap endpoint | IP blocked, critical audit entry |
+| Honeytoken | Request to a reserved decoy path (e.g. `/.env`) | Response is 404, IP blocked, critical audit entry |
+| Honeytoken reserved | No application route matches a decoy path | Route table check fails the build on collision |
 | Errors | Forced 500 | no stack trace, `request_id` present |
 | Headers | Any page | CSP, HSTS, nosniff, frame-ancestors present |
 | Logs | Login request | password absent from logs |

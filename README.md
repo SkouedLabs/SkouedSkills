@@ -18,8 +18,22 @@ Claude Code skills that make the assistant produce secure-by-design (ANSSI/CIS/F
 
 ## New project
 ### From an empty folder
-1. Create an empty folder and copy this repository's `.claude/` into it (`skills/` and `commands/`). Copy `CLAUDE.md` too if you want the global rules there; otherwise the generated project `CLAUDE.md` carries them. Requirements: Claude Code, Python 3, git with access to GitHub, and Docker or rootless Podman to run the result.
-2. Open the folder in Claude Code and run `/new-project <short idea>`. Without the command (only `skills/` copied), say "I want to start a new secure web app: <idea>" and `project-discovery` triggers on its own.
+1. Create an empty folder and copy only the `.claude/` folder of this repository into it. From that folder, in Git Bash, Linux or macOS:
+   ```bash
+   git clone --depth 1 --filter=blob:none --sparse https://github.com/SkouedLabs/SkouedSkills.git skills-src
+   git -C skills-src sparse-checkout set .claude
+   cp -r skills-src/.claude .
+   rm -rf skills-src
+   ```
+   In PowerShell:
+   ```powershell
+   git clone --depth 1 --filter=blob:none --sparse https://github.com/SkouedLabs/SkouedSkills.git skills-src
+   git -C skills-src sparse-checkout set .claude
+   Copy-Item -Recurse skills-src\.claude .
+   Remove-Item -Recurse -Force skills-src
+   ```
+   If you already have a copy of the repository, copy its `.claude/` folder instead. Requirements: Claude Code, Python 3, git with access to GitHub, and Docker or rootless Podman to run the result.
+2. Open the folder in Claude Code and run `/new-project <short idea>`. If the command is not listed, say "I want to start a new secure web app: <idea>" and `project-discovery` triggers on its own.
 3. Claude asks questions in batches: purpose, users and roles, features, data and its sensitivity, integrations, deployment, stack. For an app with user accounts it proposes the [Skeledenn](https://github.com/SkouedLabs/Skeledenn) base, explains the measures it already applies and the ones it lacks, then asks which of them to keep, change, drop or add. Each measure ends up recorded as applied, not applied (with your reason) or deferred (with a milestone). Answer "I don't know" freely: it becomes an open question with a default.
 4. After you confirm the recap, Claude installs the base into the folder (`create_from_base.py`: clones the base, renames its identifiers, starts a fresh git history without commit or remote) and writes `docs/specification.md`, `docs/progress.md` and `CLAUDE.md`. These files and `.claude/` are gitignored by default.
 5. Start the stack from the project folder (details in its own README):
@@ -43,4 +57,4 @@ docker compose up -d        # or: podman compose up -d
 Administrative tasks run through the engine, for example `docker compose exec backend python -m app.cli admin create <username>`. No Makefile is required; see `project-blueprint` for the full command list.
 
 ## Usage
-Copy `.claude/skills/` (and `CLAUDE.md` for the global rules) into an existing project to apply the rules to it, run `/new-project` there to document it (only the gaps are asked), or use "New project" above to start from scratch. Skills also trigger automatically from their descriptions. See [examples/wiki/README.md](examples/wiki/README.md) for a full walkthrough.
+Copy `.claude/` into an existing project to apply the rules to it, run `/new-project` there to document it (only the gaps are asked), or use "New project" above to start from scratch. Skills also trigger automatically from their descriptions. See [examples/wiki/README.md](examples/wiki/README.md) for a full walkthrough.

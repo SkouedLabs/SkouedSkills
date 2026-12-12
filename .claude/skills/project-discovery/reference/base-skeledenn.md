@@ -41,7 +41,6 @@ Each line names the skill that owns the measure. Describe these to the user in p
 - **Trivy and OpenSCAP scans:** listed as "not run yet" in the base README, so there is no evidence yet.
 - **Offline backups, restore test and continuity file (`docs/security/continuity.md`):** absent. The README says to back up the database and secrets volumes together.
 - **TLS certificate:** the base generates a self-signed certificate. Production needs a real certificate, either in the base or in a reverse proxy (`reverse-proxy-hardening`).
-- **Ports:** the base publishes HTTP on `8090` by default, while `secure-app-scaffolder` documents `8080`. Choose one value and record the choice as a deviation if it differs.
 - **Homologation dossier:** absent.
 
 ## Proposal to the user

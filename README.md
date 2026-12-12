@@ -27,7 +27,7 @@ Claude Code skills that make the assistant produce secure-by-design (ANSSI/CIS/F
    docker compose up -d --build        # or: podman compose up -d --build
    docker compose run --rm init python -m app.cli show-initial-credentials
    ```
-   Open `https://localhost:8443` (self-signed certificate) or `http://localhost:8090`, sign in as `admin` with the printed password and change it.
+   Open `https://localhost:8443` (self-signed certificate) or `http://localhost:8080`, sign in as `admin` with the printed password and change it.
 6. Continue in the same folder: ask Claude to implement the features in the order of `docs/progress.md`. A new session resumes from `CLAUDE.md` and `docs/progress.md`. Before going to production, ask for `deep-cleanup`.
 
 The base is a starting point, not a decision: the measures you drop or defer are written to `CLAUDE.md`, so later sessions follow your choices and not the base's defaults. The base evolves on GitHub; the commit used is recorded in `docs/progress.md`, and changes made to the base afterwards never reach your project on their own.

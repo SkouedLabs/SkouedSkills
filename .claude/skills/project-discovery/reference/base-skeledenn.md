@@ -34,6 +34,9 @@ Each line names the skill that owns the measure. Describe these to the user in p
 | AI | Agent mode off by default; tools run with the caller's permissions; tool results wrapped as untrusted data | `offline-llm-orchestrator` §6, §7.1 |
 | MCP | Scoped API keys (`mcp:use`, `mcp:admin`); admin MCP endpoint off by default | `secure-app-scaffolder` §9 |
 
+## Look and identity
+The base ships its own look: colour values in `frontend/src/styles/tokens.css` (light and dark), a light, dark or system switch in the top bar, and the logo mark `frontend/public/logo-mark.png`, used in the top bar, on the login page and as favicon. `logo-full.png` and `logo-full-dark.png` show the template's name in the image and no code uses them. The generator copies them unchanged; the project replaces them when the user provides a full logo (`project-discovery` §9). Batch J asks whether to keep this look and proposes the user's own logo.
+
 ## Not in the base (decide or add)
 - **MFA for every user:** the base enforces it for administrators only. Data of sensitivity level 3 requires it for all users in production (`secure-app-scaffolder` §8).
 - **Honeytokens:** absent.
@@ -47,7 +50,7 @@ Each line names the skill that owns the measure. Describe these to the user in p
 Present the proposal in the user's language, then ask. Keep it short:
 
 1. One sentence: the base is a working, hardened web application they can start from instead of an empty project.
-2. The applied measures, grouped as: sign-in and MFA, authorization and audit, data and containers, web and supply chain, AI and MCP. Two or three lines each, in plain words.
+2. The applied measures, grouped as: sign-in and MFA, authorization and audit, data and containers, web and supply chain, AI and MCP. Two or three lines each, in plain words. Then the look: the base's colours and logo, and whether to keep them.
 3. The gaps from "Not in the base", especially MFA for all users if the data is sensitive.
 4. The choice, with `AskUserQuestion`:
    - **Start from Skeledenn (recommended):** the generator clones the base's current version and renames it.

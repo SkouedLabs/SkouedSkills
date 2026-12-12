@@ -1,0 +1,95 @@
+# Throwaway identity servers for the authentication layer. Copy to qualification/compose.qualification-auth.yml.
+# Used together with compose.qualification.yml:
+#
+#   docker compose -p <slug>-qa -f docker-compose.yml -f qualification/compose.qualification.yml \
+#     -f qualification/compose.qualification-auth.yml --env-file qualification/.env up -d --build --wait
+#
+# The images are variables with no default: choose and pin them by digest in qualification/.env
+# (QA_PKI_IMAGE with the openssl CLI, QA_KEYCLOAK_IMAGE, QA_LDAP_IMAGE). The environment variables of the
+# identity servers depend on the image chosen: the ones below are placeholders to check against that image's
+# documentation. This file was validated as YAML and with `docker compose config`, not run end to end.
+#
+# The test CA is created at start, written to qualification/ca/, and mounted read-only into the qa-runner and
+# into the backend (see the backend service below). The product keeps verifying certificates: it trusts this CA only
+# because the run adds it to its CA bundle setting. Never disable verification.
+
+services:
+  qa-pki:
+    image: ${QA_PKI_IMAGE:?pin an image with the openssl CLI by digest}
+    user: "${QA_UID:-10001}:${QA_GID:-10001}"
+    working_dir: /ca
+    volumes:
+      - ./qualification/ca:/ca
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        [ -f ca.crt ] && exit 0
+        openssl req -x509 -newkey rsa:3072 -nodes -days 2 -subj "/CN=qa test CA" -keyout ca.key -out ca.crt
+        for host in keycloak ldap; do
+          openssl req -newkey rsa:3072 -nodes -subj "/CN=$$host" -keyout $$host.key -out $$host.csr
+          printf "subjectAltName=DNS:$$host\nextendedKeyUsage=serverAuth\n" > $$host.ext
+          openssl x509 -req -in $$host.csr -CA ca.crt -CAkey ca.key -CAcreateserial -days 2 -extfile $$host.ext -out $$host.crt
+        done
+        # A second, unrelated CA, to prove that the product refuses a certificate it does not trust.
+        openssl req -x509 -newkey rsa:3072 -nodes -days 2 -subj "/CN=qa other CA" -keyout other-ca.key -out other-ca.crt
+        chmod 0644 *.crt; chmod 0640 *.key
+    networks: [backend_net]
+    restart: "no"
+
+  keycloak:
+    image: ${QA_KEYCLOAK_IMAGE:?pin the Keycloak image by digest}
+    command: ["start-dev", "--import-realm", "--hostname=https://keycloak:8443", "--https-port=8443"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: qa-admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${QA_KEYCLOAK_ADMIN_PASSWORD:?generate it into qualification/.env}
+      KC_HTTPS_CERTIFICATE_FILE: /ca/keycloak.crt
+      KC_HTTPS_CERTIFICATE_KEY_FILE: /ca/keycloak.key
+      QA_USER_PASSWORD: ${QA_USER_PASSWORD:?generate it into qualification/.env}
+    volumes:
+      - ./qualification/ca:/ca:ro
+      - ./qualification/auth/realm-qa.json:/opt/keycloak/data/import/realm-qa.json:ro
+    depends_on:
+      qa-pki:
+        condition: service_completed_successfully
+    networks: [frontend_net, backend_net]
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/8443"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+    profiles: ["qa-oidc"]
+
+  ldap:
+    image: ${QA_LDAP_IMAGE:?pin the LDAP server image by digest}
+    environment:
+      LDAP_DOMAIN: qa.example.com
+      LDAP_ADMIN_PASSWORD: ${QA_LDAP_ADMIN_PASSWORD:?generate it into qualification/.env}
+      LDAP_TLS_CRT_FILENAME: ldap.crt
+      LDAP_TLS_KEY_FILENAME: ldap.key
+      LDAP_TLS_CA_CRT_FILENAME: ca.crt
+      LDAP_TLS_VERIFY_CLIENT: never
+      QA_USER_PASSWORD: ${QA_USER_PASSWORD:?generate it into qualification/.env}
+    volumes:
+      - ./qualification/ca:/container/service/slapd/assets/certs:ro
+      - ./qualification/auth/seed.ldif.tmpl:/qa/seed.ldif.tmpl:ro
+    depends_on:
+      qa-pki:
+        condition: service_completed_successfully
+    networks: [backend_net]
+    profiles: ["qa-ldaps"]
+
+  # Applies the product's own configuration variables for SSO and the test CA, so the stack under test is
+  # configured the way an operator would configure it.
+  backend:
+    environment:
+      BACKEND_OIDC_ENABLED: ${QA_OIDC_ENABLED:-false}
+      BACKEND_OIDC_ISSUER_URL: https://keycloak:8443/realms/qa
+      BACKEND_OIDC_CLIENT_ID: qa-app
+      BACKEND_OIDC_CLIENT_SECRET_FILE: /run/qa/oidc_client_secret
+      BACKEND_LDAP_ENABLED: ${QA_LDAP_ENABLED:-false}
+      BACKEND_LDAP_URL: ldaps://ldap:636
+      BACKEND_LDAP_BASE_DN: dc=qa,dc=example,dc=com
+      BACKEND_CA_BUNDLE: /qa/ca/ca.crt
+    volumes:
+      - ./qualification/ca/ca.crt:/qa/ca/ca.crt:ro
+      - ./qualification/auth/oidc_client_secret:/run/qa/oidc_client_secret:ro

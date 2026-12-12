@@ -1,0 +1,78 @@
+# Qualification overlay. Copy to qualification/compose.qualification.yml and adapt the service and network
+# names to the project (defaults below match the project-blueprint generator: db, backend, frontend,
+# frontend_net, backend_net, db_net).
+#
+#   docker compose -p <slug>-qa -f docker-compose.yml -f qualification/compose.qualification.yml \
+#     --env-file qualification/.env up -d --build --wait
+#
+# Image references are variables with no default: pin each tool image by digest in qualification/.env
+# (QA_RUNNER_BASE, QA_ZAP_IMAGE). Nothing here invents a version.
+#
+# Requires Docker Compose 2.24 or later for `!reset`.
+
+services:
+  frontend:
+    ports: !reset []
+  backend:
+    ports: !reset []
+  db:
+    ports: !reset []
+
+  qa-runner:
+    build:
+      context: ./runner
+      dockerfile: Dockerfile
+      args:
+        RUNNER_BASE: ${QA_RUNNER_BASE:?pin the runner base image by digest}
+    user: "${QA_UID:-10001}:${QA_GID:-10001}"
+    working_dir: /qa
+    environment:
+      QA_RUN_ID: ${QA_RUN_ID:?set QA_RUN_ID}
+      QA_BASE_URL: ${QA_BASE_URL:-http://frontend:8080}
+      QA_TLS_URL: ${QA_TLS_URL:-https://frontend:8443}
+      QA_CA_BUNDLE: /qa/ca/ca.crt
+      QA_API_PREFIX: ${QA_API_PREFIX:-/api/v1}
+      HOME: /tmp
+    env_file: qualification/.env
+    volumes:
+      - ./qualification/tests:/qa/tests:ro
+      - ./qualification/datasets:/qa/datasets:ro
+      - ./qualification/reports:/qa/reports
+      - ./qualification/ca:/qa/ca:ro
+    read_only: true
+    tmpfs:
+      - /tmp:size=512m
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 512
+    mem_limit: 2g
+    shm_size: 1g
+    networks: [frontend_net, backend_net]
+    depends_on:
+      frontend:
+        condition: service_healthy
+    profiles: ["qa"]
+    command: ["pytest", "--version"]
+
+  # Intrusive level only: ZAP baseline or active scan against the qa stack. Targets are passed on the command
+  # line by the procedure; never point it anywhere else.
+  qa-zap:
+    image: ${QA_ZAP_IMAGE:?pin the ZAP image by digest}
+    user: "${QA_UID:-10001}:${QA_GID:-10001}"
+    working_dir: /zap/wrk
+    volumes:
+      - ./qualification/reports:/zap/wrk:rw
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 512
+    networks: [frontend_net]
+    profiles: ["qa-intrusive"]
+
+# Qualification stack has no route to the Internet: every network is internal.
+networks:
+  frontend_net:
+    internal: true
+  backend_net:
+    internal: true
+  db_net:
+    internal: true

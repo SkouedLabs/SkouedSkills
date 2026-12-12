@@ -1,6 +1,6 @@
 ---
 name: project-discovery
-description: Use when the user wants to start a new project, define one from scratch, bring an existing project under a specification, or add features to a project that already has one ("new project", "I want to build", "start an app", "write the specification", "document this project", "add a feature"). Interviews the user (fully for a new project; for an existing one, inspects the code first and asks only what it cannot show), maps answers to the capabilities of the other skills, and writes docs/specification.md, docs/progress.md and the project CLAUDE.md. Run it before project-blueprint or secure-app-scaffolder.
+description: Use when the user wants to start a new project, define one from scratch, bring an existing project under a specification, add features to a project that already has one, or rework it after a review or qualification report ("new project", "I want to build", "start an app", "write the specification", "document this project", "add a feature", "rework", "fix what the report found"). Interviews the user (fully for a new project; for an existing one, inspects the code first and asks only what it cannot show), maps answers to the capabilities of the other skills, and writes docs/specification.md, docs/progress.md and the project CLAUDE.md. Run it before project-blueprint or secure-app-scaffolder.
 ---
 # Project Discovery
 
@@ -25,6 +25,7 @@ Read this table before the first question. Questions are asked only where a capa
 | `reverse-proxy-hardening` | Host Nginx, Fail2ban, ModSecurity WAF, nftables blocklists, TLS | Internet-exposed or internal only, existing host to install on |
 | `rootless-quadlet-deploy` | Production on Linux with rootless Podman Quadlet, nftables, signed images | Production host (Debian/Ubuntu/AlmaLinux) or Docker only for now |
 | `deep-cleanup` | Pre-production cleanup: secrets, mock data, PII, metadata, history scan | Only at release time; no question now |
+| `project-qualification` | Qualification run: end-to-end, UI, authentication against throwaway SSO servers, vulnerability checks, gap report | Only at a milestone or release; ask whether SSO (OIDC, LDAPS) must be qualified, so the specification names the identity sources |
 
 Do not present this table to the user. Use it to decide which questions matter and to fill the specification's decisions.
 
@@ -190,6 +191,16 @@ The same rules as §3 and §8, limited to the feature:
 4. Add it to the feature status and next steps in `docs/progress.md`, with a decision line for what was chosen and why.
 5. If the stack, commands, measures or conventions change, update `CLAUDE.md` in the same change (§8).
 6. Confirm the feature entry with the user, then implement it (§9 item 5).
+
+### 10.6 Rework
+Entered through `/rework-project`: the project exists and must be corrected, not extended. Inputs are the user's own list, the Known issues of `docs/progress.md`, and the latest qualification report (`qualification/reports/<latest>/results.json`, from `project-qualification`) when present.
+1. Run 10.1 to 10.4 if `docs/specification.md` or `docs/progress.md` is missing; otherwise read them and the report's `tasks` and `implementation_gaps`.
+2. Build one list of work items numbered `R1`, `R2`, …, each with type (`fix`, `rework`, `feature`), severity, feature ID, source (report task, check ID, Known issue or user request) and the file or area concerned. One item per root cause, merged when several checks share it.
+3. Order: security and data integrity first, then broken features, then layout and UX, then conventions. Stubs that the specification promises are `feature` items, not hidden inside fixes.
+4. Ask the user once: which items to do now, which to defer, which to drop. Record every answer as a decision line. Do not edit code before this confirmation.
+5. Work item by item. Write the test that shows the defect first (it fails), fix, run the project's tests through the container engine, then the item's check again. Minimal diffs: no restructuring beyond the item. A large move (layout, framework) is proposed as its own item, never mixed into a fix.
+6. Update `docs/progress.md` after each item (Known issues, feature status, decisions). A feature goes to `done` only when its checks pass.
+7. When the list is done or paused, recommend a new `/qualify-project` run and compare it with the previous one.
 
 ## Gotchas
 - The generated `.gitignore` excludes `CLAUDE.md`, `.claude/`, `docs/specification.md` and `docs/progress.md` by default. Say so in the recap. Do not force-add them, and do not remove the exclusion, unless the user asks.

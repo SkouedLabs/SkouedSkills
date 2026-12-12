@@ -29,7 +29,7 @@ Sanitizes a repository before production: no debug artifact, mock data, secret o
 - Delete scaffolding leftovers: `example/`, `examples/` (unless documented as user-facing), `mocks/`, `dummy_data/`, `test_assets/`, `tmp/`, `*.bak`, `*_old.*`, `copy of *`, scratch files.
 - Delete local databases and dumps: `*.sqlite`, `*.db`, `*.dump`, data-bearing `*.sql`, ad-hoc JSON stores.
 - Clear Jupyter notebook outputs (`nbstripout`) or remove scratch notebooks.
-- **Never delete:** real test suites (`tests/`, `spec/`, `e2e/`), migrations, lockfiles, `.env.example`, seccomp profiles, bootstrap admin logic, `docs/help/`, `docs/security/`, `docs/screenshots/`, `frontend/e2e/fixtures/` (screenshot demo data).
+- **Never delete:** real test suites (`tests/`, `spec/`, `e2e/`), migrations, lockfiles, `.env.example`, seccomp profiles, bootstrap admin logic, `docs/help/`, `docs/security/`, `docs/screenshots/`, `frontend/e2e/fixtures/` (screenshot demo data), `qualification/` (harness; its `reports/` folder is generated and ignored).
 - Remove empty directories and unused dependencies (`depcheck`, `deptry`).
 
 ## 3. Secrets, PII & Network

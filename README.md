@@ -13,7 +13,10 @@ Claude Code skills that make the assistant produce secure-by-design (ANSSI/CIS/F
 | `.claude/skills/deep-cleanup/` | Inventory-first pre-production cleanup: debug code, AI change-log comments, mock data, secrets (tree, history, image layers), PII, metadata, IPs. |
 | `.claude/skills/project-blueprint/` | Default stack (Python 3.14, Node.js 26, PostgreSQL 18), canonical layout, container-first commands, code conventions, README template (`templates/README.md`), new-project generator (`scripts/new_project.py`, skeleton in `templates/new-project/`), standard frontend shell and daily-use UX. |
 | `.claude/skills/project-discovery/` | Interview of the user in batches, mapped to the capabilities of the other skills; generates `docs/specification.md`, `docs/progress.md` (resume point) and the project `CLAUDE.md`; asks everything for a new project, only the gaps for an existing one. Proposes the [Skeledenn](https://github.com/SkouedLabs/Skeledenn) base (`reference/base-skeledenn.md`: applied measures and gaps) and installs it with `scripts/create_from_base.py`. Exposed as the `/new-project` command. |
+| `.claude/skills/project-qualification/` | Qualification engineer: end-to-end API and UI checks (overflow, viewports, themes), authentication against throwaway OIDC and LDAPS servers, authorization matrix, encryption at rest, XSS/SQLi/SSRF suites, dependency and image scans, gap search (missing, stubbed, claimed but broken). Writes a self-contained HTML report under `qualification/reports/` (gitignored) and a task list. `reference/` holds the check catalogue, compose overlays, runner image and results schema; `scripts/build_report.py` builds the report. |
 | `.claude/commands/new-project.md` | Slash command `/new-project` that starts `project-discovery`. |
+| `.claude/commands/qualify-project.md` | Slash command `/qualify-project` that starts `project-qualification`. |
+| `.claude/commands/rework-project.md` | Slash command `/rework-project`: inspects an existing project, builds a prioritized work list from the known issues and the latest qualification report, then fixes item by item. |
 | `examples/wiki/` | Complete kickoff example: functional specification and phase-by-phase prompts for a secure wiki. |
 
 ## New project
@@ -55,6 +58,13 @@ cd ../my-app
 docker compose up -d        # or: podman compose up -d
 ```
 Administrative tasks run through the engine, for example `docker compose exec backend python -m app.cli admin create <username>`. No Makefile is required; see `project-blueprint` for the full command list.
+
+## Qualify and rework
+1. In the project folder, run `/qualify-project` (optionally with a focus such as `api ui` or `auth with SSO`). Claude confirms the plan, starts an isolated copy of the stack (`docker compose -p <slug>-qa`, no published ports, throwaway data), runs the checks, removes the copy, and writes `qualification/reports/<run>/report.html`. Open it in a browser; the folder is gitignored.
+2. The report gives a verdict, findings by severity with evidence, the features and security measures that are not really implemented, and proposed tasks.
+3. Run `/rework-project` to turn the report and the known issues into an ordered list (`R1`, `R2`, ...). You choose what to do now, defer or drop; Claude fixes item by item, test first, and recommends a new qualification run.
+
+Requirements: Docker or rootless Podman (Compose 2.24 or later for the overlays) and Python 3 to build the report. Identity servers (Keycloak, an LDAP server), ZAP and the runner base image are pinned by you in `qualification/.env`; nothing is pulled at run time except what you named.
 
 ## Usage
 Copy `.claude/` into an existing project to apply the rules to it, run `/new-project` there to document it (only the gaps are asked), or use "New project" above to start from scratch. Skills also trigger automatically from their descriptions. See [examples/wiki/README.md](examples/wiki/README.md) for a full walkthrough.

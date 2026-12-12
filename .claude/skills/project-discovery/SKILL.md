@@ -28,14 +28,19 @@ Read this table before the first question. Questions are asked only where a capa
 
 Do not present this table to the user. Use it to decide which questions matter and to fill the specification's decisions.
 
+The starting base (Skeledenn, its current version) is described in `reference/base-skeledenn.md`, with its applied measures and gaps.
+
 ## 2. Step 0: Detect the Project State
 Before asking anything, inspect the target directory:
 - Existing code (`backend/`, `frontend/`, `src/`, `package.json`, `pyproject.toml`, `Dockerfile`), git history, `README.md`, `docs/`, an existing `CLAUDE.md`.
+- A folder that holds only `.claude/` (the skills), `docs/` or a `CLAUDE.md` copied from the skills repository has no project code: it is a new project, and the target directory is that folder itself (`.`).
 
 Then choose the mode:
 
 - **New project (no code yet):** full interview. Questions at the start are cheap; rework after coding is not. Ask generously in batches (section 3), until every decision that changes the design is answered or recorded as an open question.
 - **Existing project (code present):** read the code and docs first and draft the specification from them, marked `inferred, to confirm`. Ask only about gaps, contradictions and decisions the code cannot show. Usually one or two short batches. Never ask what the code already answers.
+
+**Starting base (new projects with user accounts):** before the batches, propose the Skeledenn base, following `reference/base-skeledenn.md`. Explain its applied measures and gaps in plain words, then ask the user to start from it, start empty, or adapt. If the user accepts, ask which of the base's measures to implement by default and which gaps to fill, as described in the reference; batch G then records those answers. Once the recap is confirmed (§3 step 5), the project is created with `scripts/create_from_base.py` before the three files are written into it. If the user declines, continue with the batches as usual.
 
 ## 3. Interview Procedure (new project)
 1. **Start from what is known.** Read the request and any existing files. Do not ask what is already answered.
@@ -52,6 +57,7 @@ Then choose the mode:
      - `rootless-quadlet-deploy` (only if production runs on Linux). Ask about: rootless Podman Quadlet or Docker Compose only, nftables rules restricting published ports, signed and digest-pinned images.
      - `reverse-proxy-hardening` (only if internet-exposed). Ask about: ModSecurity with OWASP CRS, Fail2ban, layered rate limiting, threat-feed blocklists, anti-DDoS needs (upstream filtering, degraded mode, response procedure).
      - `deep-cleanup`: no question. It is the release gate, recorded as a required step before the first production release.
+     - If the starting base is accepted (§2), batch G uses the answers to the default-measures questions in `reference/base-skeledenn.md`, and asks about any gap the user has not decided yet.
      - Record each answer as one of three states: **applied**, **not applied** (with the user's reason), or **deferred** (with the milestone at which to decide). No measure is left out of the record.
    - **H. Stack:** propose the defaults (Python 3.14, Node.js 26, PostgreSQL 18, React + TypeScript + Vite) and ask only whether to change them; ask whether a frontend is needed at all.
    - **I. Administration and languages:** bootstrap admin username; languages beyond English; dark mode; accessibility level (WCAG 2.2 AA is the default).
@@ -79,6 +85,7 @@ If the user declines a measure that the skill marks as required for the chosen c
 | Frontend TLS not required by the user | Frontend serves both HTTP and TLS, per the `secure-app-scaffolder` reference. The reverse proxy (`reverse-proxy-hardening`) terminates TLS in production. Any choice to drop frontend TLS is an explicit deviation, recorded in the specification and `CLAUDE.md` |
 | Production on Linux | `rootless-quadlet-deploy` instead of plain Compose |
 | Frontend | `project-blueprint` §3 shell and page types |
+| Starting base accepted | Skeledenn at its current version, commit recorded (`reference/base-skeledenn.md`); its measures are `applied (Skeledenn)`, and the gaps are asked |
 
 ## 5. `docs/specification.md`
 Lean: aim for 2–4 pages. Describe what and why, not how. Every section is present; write "None" rather than omit a section that was asked about.
@@ -108,15 +115,15 @@ This is the resume point. An AI session reads it first, after `CLAUDE.md`.
 Keep it short. When "Done" features exceed about twenty, collapse them into one line of ranges (`F1–F12 done`).
 
 ## 7. Project `CLAUDE.md`
-Short and specific to this project. It must not repeat the global rules already in the workspace `CLAUDE.md`, and must not contain paths of the user's machine, e-mail addresses, usernames or IPs.
+Short and specific to this project, and self-contained: the project is opened on its own, often from a folder that only held `.claude/`, so no other `CLAUDE.md` supplies the global rules. If the target already holds a `CLAUDE.md` with such rules, keep its content and add the sections below after it instead of replacing it. It must not contain paths of the user's machine, e-mail addresses, usernames or IPs.
 
 1. **Project:** one sentence, then "Read `docs/specification.md` for requirements and `docs/progress.md` for current state before any work."
 2. **Stack:** confirmed versions and chosen frameworks.
-3. **Skills to load:** the skills applied, with the domain each covers.
+3. **Skills to load:** the skills applied, with the domain each covers, and the rule "before any task, load every skill whose domain matches the request; `project-blueprint` applies to every task that creates or edits code, writes a README or touches the UI".
 4. **Commands:** engine commands (`docker compose ...`), never Make targets only.
-5. **Conventions:** language (English), comment policy (no change-log comments), minimal diffs, naming from `project-blueprint`.
+5. **Conventions:** language (English), comment policy (no change-log comments), minimal diffs, naming from `project-blueprint`, precedence (security skills over `deep-cleanup` over `project-blueprint`; a conflict is reported to the user, not resolved silently).
 6. **Security measures:** the same list as the specification, in the same three states, so each session knows which measures are in force. Format each line as `- Applied: <measure> (<skill>)`, `- Not applied: <measure>, reason: <user's reason>` or `- Deferred: <measure>, decide at <milestone>`. Every skill named in the list must appear here with its applied measures.
-7. **Hard limits:** never commit `.env`; never commit or push `CLAUDE.md` or `.claude/` unless the user says so.
+7. **Hard limits:** never commit `.env`; never commit or push `CLAUDE.md` or `.claude/` unless the user says so; never run `git push`; run `git add` and `git commit` only when asked.
 
 ## 8. Keeping the Files Current
 The files are only useful if they stay true. Apply these rules whenever work happens in the project:
@@ -128,16 +135,19 @@ The files are only useful if they stay true. Apply these rules whenever work hap
 - **Edit, do not append history:** correct stale lines in place. The decisions log is the only append-only part.
 
 ## 9. Next Steps
-After the files are written and the user has confirmed them, propose, without running them:
-1. New project: `python .claude/skills/project-blueprint/scripts/new_project.py <target-dir> --name "<Name>"`, then copy the three files into it.
-2. Existing project: keep the files where they are; no generator.
-3. Implement features in the order of the specification's features, starting with the next steps in `docs/progress.md`, using the applied skills.
+After the recap is confirmed:
+1. New project from the base (accepted in §2): run `python .claude/skills/project-discovery/scripts/create_from_base.py <target-dir> --name "<Name>"`, with `.` as target when the current folder only holds `.claude/`, `docs/` or `CLAUDE.md`. Then write the three files into the project and record the base commit printed by the generator in the decisions log of `docs/progress.md`. The generator needs git and network access to GitHub; if it fails, report the error and fall back to item 2.
+2. New project without the base: propose, without running it, `python .claude/skills/project-blueprint/scripts/new_project.py <target-dir> --name "<Name>"`, then write the three files into it. The generator keeps files that already exist.
+3. Existing project: keep the files where they are; no generator.
+4. Implement features in the order of the specification's features, starting with the next steps in `docs/progress.md`, using the applied skills.
 
 ## Gotchas
 - The generated `.gitignore` excludes `CLAUDE.md`, `.claude/`, `docs/specification.md` and `docs/progress.md` by default. Say so in the recap. Do not force-add them, and do not remove the exclusion, unless the user asks.
 - Do not write the `CLAUDE.md` of this skills repository. The generated file belongs to the new project.
 - Do not store secrets, passwords or tokens in any of the three files. Name the variable only (`BOOTSTRAP_ADMIN_PASSWORD`).
 - A question asked only because the catalogue mentions it is noise: ask only if the answer changes the design.
+- The starting base's own files (`CLAUDE.md`, `docs/specification.md`, `docs/progress.md`) describe the base, not the project. The generator removes them; never restore them. Its `docs/security/threat-model.md` and `SECURITY.md` are kept, and the project must update them.
+- Record the base commit the project started from in `docs/progress.md`. Base changes never reach an existing project on their own; review them before porting anything.
 - Do not document an existing project as if the user had decided it. Inferred content stays marked `inferred, to confirm` until they confirm it.
 - Do not describe a security measure as in force unless the user chose it in batch G or confirmed it in the recap. A measure the user did not discuss is recorded as `deferred`, not `applied`.
 - Do not let `CLAUDE.md` grow into a second specification. If it needs more than a screen, the extra content belongs in the specification or progress file.

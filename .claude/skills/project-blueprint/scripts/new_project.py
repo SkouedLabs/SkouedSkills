@@ -3,7 +3,8 @@
 
 Usage: python new_project.py <target-dir> [--name "Display Name"]
 
-Standard library only. The target directory must be missing or empty.
+Standard library only. The target directory must be missing, empty, or hold only
+.claude/, docs/ or CLAUDE.md; files that already exist are kept.
 """
 
 from __future__ import annotations
@@ -18,6 +19,7 @@ from pathlib import Path
 
 TEMPLATE_ROOT = Path(__file__).resolve().parent.parent / "templates" / "new-project"
 TEMPLATE_SUFFIX = ".tmpl"
+PRESENT_OK = (".claude", "docs", "CLAUDE.md")
 POSTGRES_PASSWORD_LINE = re.compile(r"^POSTGRES_PASSWORD=.*$", re.MULTILINE)
 
 
@@ -41,13 +43,16 @@ def destination_for(source: Path) -> Path:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Create a new project skeleton.")
-    parser.add_argument("target", type=Path, help="directory to create (missing or empty)")
+    parser.add_argument("target", type=Path, help="directory to fill (missing, empty, or holding only .claude, docs or CLAUDE.md)")
     parser.add_argument("--name", help="display name (default: target directory name)")
     args = parser.parse_args(argv)
 
     target: Path = args.target.resolve()
-    if target.exists() and (not target.is_dir() or any(target.iterdir())):
-        print(f"Refusing to write into a non-empty path: {target}", file=sys.stderr)
+    if target.exists() and not target.is_dir():
+        print(f"Refusing to write into a path that is not a directory: {target}", file=sys.stderr)
+        return 1
+    if target.is_dir() and any(entry.name not in PRESENT_OK for entry in target.iterdir()):
+        print(f"Refusing to write into a path with other content: {target}", file=sys.stderr)
         return 1
 
     name = args.name or target.name
@@ -56,6 +61,8 @@ def main(argv: list[str] | None = None) -> int:
 
     for source in sorted(p for p in TEMPLATE_ROOT.rglob("*") if p.is_file()):
         destination = target / destination_for(source)
+        if destination.exists():
+            continue
         destination.parent.mkdir(parents=True, exist_ok=True)
         content = render(source.read_text(encoding="utf-8"), name, slug)
         destination.write_text(content, encoding="utf-8", newline="\n")

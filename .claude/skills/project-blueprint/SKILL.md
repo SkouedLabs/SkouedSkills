@@ -34,7 +34,7 @@ Tags are used during development; every image is pinned by digest before product
 ```
 python .claude/skills/project-blueprint/scripts/new_project.py <target-dir> [--name "Display Name"]
 ```
-Creates the complete project skeleton from `templates/new-project/`: canonical tree (section 1), `.gitignore`, `.dockerignore`, `.editorconfig`, `.pre-commit-config.yaml`, `docker-compose.yml`, Dockerfiles, `.env` (random database password, gitignored, bootstrap admin password left empty for the operator), runnable backend and frontend skeletons, `docs/` stubs and the README from `templates/README.md`. It runs `git init -b main` when git is installed and never commits. The target must be missing or empty. The script uses only the Python standard library and runs the same on Linux, macOS and Windows.
+Creates the complete project skeleton from `templates/new-project/`: canonical tree (section 1), `.gitignore`, `.dockerignore`, `.editorconfig`, `.pre-commit-config.yaml`, `docker-compose.yml`, Dockerfiles, `.env` (random database password, gitignored, bootstrap admin password left empty for the operator), runnable backend and frontend skeletons, `docs/` stubs and the README from `templates/README.md`. It runs `git init -b main` when git is installed and never commits. The target must be missing or empty, or hold only `.claude/`, `docs/` or `CLAUDE.md`; files that already exist are kept. The script uses only the Python standard library and runs the same on Linux, macOS and Windows.
 
 ## 1. Project Structure
 

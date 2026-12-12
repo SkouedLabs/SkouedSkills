@@ -12,22 +12,30 @@ Claude Code skills that make the assistant produce secure-by-design (ANSSI/CIS/F
 | `.claude/skills/rootless-quadlet-deploy/` | Production deployment with rootless Podman Quadlet: one non-login service account per app, non-root container processes on subordinate UIDs, pods, hardened read-only containers, ports on 127.0.0.1 reachable by the reverse proxy only (nftables owner match), signed digest-pinned images, secrets, backups, operations and verification. |
 | `.claude/skills/deep-cleanup/` | Inventory-first pre-production cleanup: debug code, AI change-log comments, mock data, secrets (tree, history, image layers), PII, metadata, IPs. |
 | `.claude/skills/project-blueprint/` | Default stack (Python 3.14, Node.js 26, PostgreSQL 18), canonical layout, container-first commands, code conventions, README template (`templates/README.md`), new-project generator (`scripts/new_project.py`, skeleton in `templates/new-project/`), standard frontend shell and daily-use UX. |
-| `.claude/skills/project-discovery/` | Interview of the user in batches, mapped to the capabilities of the other skills; generates `docs/specification.md`, `docs/progress.md` (resume point) and the project `CLAUDE.md`; asks everything for a new project, only the gaps for an existing one. Exposed as the `/new-project` command. |
+| `.claude/skills/project-discovery/` | Interview of the user in batches, mapped to the capabilities of the other skills; generates `docs/specification.md`, `docs/progress.md` (resume point) and the project `CLAUDE.md`; asks everything for a new project, only the gaps for an existing one. Proposes the [Skeledenn](https://github.com/SkouedLabs/Skeledenn) base (`reference/base-skeledenn.md`: applied measures and gaps) and installs it with `scripts/create_from_base.py`. Exposed as the `/new-project` command. |
 | `.claude/commands/new-project.md` | Slash command `/new-project` that starts `project-discovery`. |
 | `examples/wiki/` | Complete kickoff example: functional specification and phase-by-phase prompts for a secure wiki. |
 
 ## New project
-Two steps, in this order.
-
-1. Define the project. In Claude Code, run `/new-project <short idea>`. Claude asks questions in batches, then writes `docs/specification.md`, `docs/progress.md` and `CLAUDE.md` in the target project after your confirmation.
-2. Create the skeleton (stdlib Python only, any OS; the target must be empty or missing):
+### From an empty folder
+1. Create an empty folder and copy this repository's `.claude/` into it (`skills/` and `commands/`). Copy `CLAUDE.md` too if you want the global rules there; otherwise the generated project `CLAUDE.md` carries them. Requirements: Claude Code, Python 3, git with access to GitHub, and Docker or rootless Podman to run the result.
+2. Open the folder in Claude Code and run `/new-project <short idea>`. Without the command (only `skills/` copied), say "I want to start a new secure web app: <idea>" and `project-discovery` triggers on its own.
+3. Claude asks questions in batches: purpose, users and roles, features, data and its sensitivity, integrations, deployment, stack. For an app with user accounts it proposes the [Skeledenn](https://github.com/SkouedLabs/Skeledenn) base, explains the measures it already applies and the ones it lacks, then asks which of them to keep, change, drop or add. Each measure ends up recorded as applied, not applied (with your reason) or deferred (with a milestone). Answer "I don't know" freely: it becomes an open question with a default.
+4. After you confirm the recap, Claude installs the base into the folder (`create_from_base.py`: clones the base, renames its identifiers, starts a fresh git history without commit or remote) and writes `docs/specification.md`, `docs/progress.md` and `CLAUDE.md`. These files and `.claude/` are gitignored by default.
+5. Start the stack from the project folder (details in its own README):
    ```bash
-   python .claude/skills/project-blueprint/scripts/new_project.py ../my-app --name "My App"
+   docker compose up -d --build        # or: podman compose up -d --build
+   docker compose run --rm init python -m app.cli show-initial-credentials
    ```
-   The script writes the full structure (Dockerfiles, Compose file, `.gitignore`, `.dockerignore`, `.editorconfig`, pre-commit, `.env` with a generated database password, runnable backend and frontend skeletons, README), runs `git init -b main` and never commits.
+   Open `https://localhost:8443` (self-signed certificate) or `http://localhost:8090`, sign in as `admin` with the printed password and change it.
+6. Continue in the same folder: ask Claude to implement the features in the order of `docs/progress.md`. A new session resumes from `CLAUDE.md` and `docs/progress.md`. Before going to production, ask for `deep-cleanup`.
 
-Then, in the new project:
+The base is a starting point, not a decision: the measures you drop or defer are written to `CLAUDE.md`, so later sessions follow your choices and not the base's defaults. The base evolves on GitHub; the commit used is recorded in `docs/progress.md`, and changes made to the base afterwards never reach your project on their own.
+
+### Without the base
+Decline the base when it is proposed, or run the generator yourself. It writes the full structure (Dockerfiles, Compose file, `.gitignore`, `.dockerignore`, `.editorconfig`, pre-commit, `.env` with a generated database password, runnable backend and frontend skeletons, README), runs `git init -b main` and never commits. The target must be missing or empty, or hold only `.claude/`, `docs/` or `CLAUDE.md`; existing files are kept, so `.` works as the target in a folder that only holds `.claude/`.
 ```bash
+python .claude/skills/project-blueprint/scripts/new_project.py ../my-app --name "My App"
 cd ../my-app
 # set BOOTSTRAP_ADMIN_PASSWORD in .env
 docker compose up -d        # or: podman compose up -d
@@ -35,4 +43,4 @@ docker compose up -d        # or: podman compose up -d
 Administrative tasks run through the engine, for example `docker compose exec backend python -m app.cli admin create <username>`. No Makefile is required; see `project-blueprint` for the full command list.
 
 ## Usage
-Copy `CLAUDE.md` and `.claude/skills/` into an existing project to apply the rules to it, or use the "New project" steps above to start from scratch. Skills also trigger automatically from their descriptions. See [examples/wiki/README.md](examples/wiki/README.md) for a full walkthrough.
+Copy `.claude/skills/` (and `CLAUDE.md` for the global rules) into an existing project to apply the rules to it, run `/new-project` there to document it (only the gaps are asked), or use "New project" above to start from scratch. Skills also trigger automatically from their descriptions. See [examples/wiki/README.md](examples/wiki/README.md) for a full walkthrough.

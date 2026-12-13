@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/logo.png" alt="Skoued Skills logo" width="160">
+</p>
+
 # Secure App & Offline AI Skills
 
 Claude Code skills that make the assistant produce secure-by-design (ANSSI/CIS/FBI/OWASP ASVS), offline-first and consistently structured applications, in English by default.

@@ -9,7 +9,6 @@ Claude Code skills that make the assistant produce secure-by-design (ANSSI/CIS/F
 ## Content
 | Path | Purpose |
 |---|---|
-| `CLAUDE.md` | Global rules: skill routing, English by default, no change-log comments, precedence, git limits. |
 | `.claude/skills/secure-app-scaffolder/` | Hardened rootless stack, authorization, uploads, encryption, auth (OIDC/LDAPS/WebAuthn), tamper-evident audit, supply chain (SBOM, cosign, Trivy, OpenSCAP), MCP endpoints. `reference/` holds compose, Nginx and security-test templates. |
 | `.claude/skills/offline-llm-orchestrator/` | Ollama / OpenAI-compatible connectors, model integrity, internal CA, RAG isolation, prompt-injection and exfiltration defenses, opt-in agent mode, MCP. |
 | `.claude/skills/reverse-proxy-hardening/` | Host-installed Nginx reverse proxy and Fail2ban on Debian/Ubuntu and AlmaLinux: live CVE gate, TLS with hybrid PQ, rate limiting, probe filtering, admin IP allowlists, jails, ModSecurity + CRS WAF, nftables threat-feed blocklist, systemd sandbox, SELinux. `reference/` holds ready-to-adapt configuration files and install/verification guides. |

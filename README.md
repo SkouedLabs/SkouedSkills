@@ -22,7 +22,6 @@ Claude Code skills that make the assistant produce secure-by-design (ANSSI/CIS/F
 | `.claude/commands/qualify-project.md` | Slash command `/qualify-project` that starts `project-qualification`. |
 | `.claude/commands/rework-project.md` | Slash command `/rework-project`: inspects an existing project, builds a prioritized work list from the known issues and the latest qualification report, then fixes item by item. |
 | `.claude/commands/adapt-enterprise.md` | Slash command `/adapt-enterprise` that starts `enterprise-mirror-adapter`. |
-| `examples/wiki/` | Complete kickoff example: functional specification and phase-by-phase prompts for a secure wiki. |
 
 ## New project
 ### From an empty folder
@@ -75,4 +74,4 @@ Requirements: Docker or rootless Podman (Compose 2.24 or later for the overlays)
 Run `/adapt-enterprise` in a project that must build inside a company network. Claude asks which registries and package mirrors exist, which base OS each service should use (Alpine, Debian, AlmaLinux, UBI) and whether PostgreSQL is rebuilt on UBI/Alma, shows the diff, then writes `enterprise.env.example`, `docker-compose.enterprise.yml` and parametrized Dockerfiles. Build with `docker compose -f docker-compose.yml -f docker-compose.enterprise.yml --env-file .env --env-file enterprise.env up -d --build`. Distro repositories of AlmaLinux and UBI do not provide Python 3.14 or PostgreSQL 18; the skill lists the options.
 
 ## Usage
-Copy `.claude/` into an existing project to apply the rules to it, run `/new-project` there to document it (only the gaps are asked), or use "New project" above to start from scratch. Skills also trigger automatically from their descriptions. See [examples/wiki/README.md](examples/wiki/README.md) for a full walkthrough.
+Copy `.claude/` into an existing project to apply the rules to it, run `/new-project` there to document it (only the gaps are asked), or use "New project" above to start from scratch. Skills also trigger automatically from their descriptions.

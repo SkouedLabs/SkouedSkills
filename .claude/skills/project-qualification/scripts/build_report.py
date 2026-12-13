@@ -225,7 +225,7 @@ def verdict(data: dict, checks: list[dict]) -> tuple[str, list[str]]:
             total, tested, _ = coverage(f, checks)
             if f.get("claimed") == "done" and tested < total:
                 reserved.append(f"Feature marked done has untested criteria: {f['id']} ({tested}/{total} tested)")
-    other = [c for c in checks if c["status"] in FAILING and c.get("severity") not in SERIOUS]
+    other = [c for c in checks if c["status"] in FAILING and c.get("severity") not in SERIOUS | {"info"}]
     if other:
         reserved.append(f"{len(other)} other finding(s)")
     unrun = [c for c in checks if c["status"] in NOT_RUN and c.get("severity") in SERIOUS]

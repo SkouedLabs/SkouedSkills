@@ -43,6 +43,7 @@ One file per run in `qualification/reports/<run-id>/results.json`, UTF-8. `build
 ## Rules
 - Write the file as checks run, so an interrupted run still has a report.
 - A check that did not run is `skipped` or `blocked` with a `reason`, never `pass`.
+- A failure with severity `info` (an accepted deviation, such as a CIS control the stack deliberately does not apply) is listed in the findings but does not change the verdict. Its `actual` or `evidence` names the threat model entry that accepts it.
 - Coverage is computed, never written: a criterion is tested when at least one of its checks ran (`pass`, `fail` or `not_implemented`) and passed when all of its checks pass. A feature claimed `done` with an untested criterion adds a reservation to the verdict.
 - Evidence is short: the lines that prove the result, not whole responses. Long tool outputs go to `artifacts/` as files.
 - Images embedded in the report: PNG, JPEG, GIF or WebP inside the run folder, under the size cap (`--max-image-kb`, 1500 by default). Other artifacts are linked, not embedded.

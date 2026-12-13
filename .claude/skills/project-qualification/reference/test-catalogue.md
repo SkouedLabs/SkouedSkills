@@ -200,6 +200,14 @@ From the host with `docker inspect` on the qa containers, and by reading the pro
 | DEP-08 | No sub-process | Backend workers have a seccomp filter loaded (`Seccomp: 2` in `/proc/<pid>/status`) as `secure-app-scaffolder` §1 requires | medium | S |
 | DEP-09 | Quadlet units (if any; Linux host only) | `podman-system-generator --user --dryrun` accepts them; units match `rootless-quadlet-deploy` | low | S |
 
+## CIS Docker Benchmark (CIS)
+`scripts/cis_checks.py` on the qa containers and the Dockerfiles; IDs `CIS-DKR-<control>`. Controls, deviations and scope: [cis-controls.md](cis-controls.md). It overlaps DEP-01 to DEP-06 on purpose: DEP checks the skill rules, CIS reports the same facts against the benchmark numbering.
+
+| ID | Check | Pass when | Sev | Lvl |
+|---|---|---|---|---|
+| CIS-DKR-* | Automated controls of sections 4 and 5 | Every product container passes; accepted deviations fail as `info` | per control | S |
+| CIS-DKR-* | Manual controls | Reported `skipped` with the control that covers them | info | S |
+
 ## Operations (OPS)
 | ID | Check | Pass when | Sev | Lvl |
 |---|---|---|---|---|

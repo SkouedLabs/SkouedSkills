@@ -17,6 +17,7 @@ This skill tests and reports; it does not fix. Findings become tasks, and `/rewo
 - [reference/test-plan.md](reference/test-plan.md): template of the application-specific functional test plan.
 - [reference/results-schema.md](reference/results-schema.md): the `results.json` format.
 - [scripts/build_report.py](scripts/build_report.py): builds the HTML report from `results.json` (Python standard library only).
+- [reference/cis-controls.md](reference/cis-controls.md) and [scripts/cis_checks.py](scripts/cis_checks.py): CIS Docker Benchmark subset (sections 4 and 5), its scope and accepted deviations.
 
 The security test matrix of `secure-app-scaffolder` ([security-tests.md](../secure-app-scaffolder/reference/security-tests.md)) is part of the qualification: it runs as the backend's own suite (check FUN-03), and each missing row is a gap. It is not copied here.
 
@@ -46,7 +47,7 @@ The authorized scope is the user's own project, run on this machine for the qual
      [-f qualification/compose.qualification-auth.yml] --env-file qualification/.env up -d --build --wait
    ```
    `podman compose` takes the same arguments. Set `QA_RUN_ID` (`YYYYMMDD-HHMMSS`) in the shell first. Seed the datasets through the API, not straight into the database, so seeding goes through the same code as real users.
-6. **Run the layers** in catalogue order with `docker compose -p <slug>-qa ... run --rm qa-runner pytest tests/<layer> --junitxml=reports/<run>/junit-<layer>.xml`. Record every check with its status and evidence as it runs. A check that cannot run is `skipped` or `blocked`, with the reason.
+6. **Run the layers** in catalogue order with `docker compose -p <slug>-qa ... run --rm qa-runner pytest tests/<layer> --junitxml=reports/<run>/junit-<layer>.xml`. Record every check with its status and evidence as it runs. A check that cannot run is `skipped` or `blocked`, with the reason. The CIS checks run from the host while the stack is up (`scripts/cis_checks.py`, command in [cis-controls.md](reference/cis-controls.md)); their output becomes the `cis` category.
 7. **Write** `qualification/reports/<run>/results.json` ([results-schema.md](reference/results-schema.md)), with screenshots and tool outputs under `artifacts/`.
 8. **Build the report:** `python .claude/skills/project-qualification/scripts/build_report.py qualification/reports/<run>/results.json` writes `report.html` beside it. Without a host Python: `docker run --rm -v "${PWD}:/work" -w /work python:3.14-slim python .claude/skills/project-qualification/scripts/build_report.py qualification/reports/<run>/results.json`.
 9. **Tear down:** `docker compose -p <slug>-qa <same -f and --env-file options> down -v --remove-orphans`, then check that `docker ps -a --filter label=com.docker.compose.project=<slug>-qa` lists nothing. Keep the report folder.
@@ -78,6 +79,7 @@ A later run gets a new folder. Compare its `results.json` with the previous one 
 | Data | Encryption at rest with canaries, password hashes, blind index, database TLS and roles, audit chain, logs and backups | psql inside the db container, app CLI |
 | Vulnerabilities | XSS, SQLi, SSTI, SSRF, path traversal, open redirect, CSRF and CORS, uploads, headers, TLS, rate limits, honeytokens | Payload suites, ZAP, sqlmap (intrusive), Trivy image |
 | Deployment | Container user, read-only root, capabilities, mounts, ports, networks, image pinning, production settings | `docker inspect`, compose and Quadlet files |
+| CIS | CIS Docker Benchmark sections 4 and 5 on the product containers; manual controls listed; deviations reported, never forced | `cis_checks.py` |
 | Operations | First run, restarts, dependency outages, configuration matrix, invalid configuration, migrations, backup and restore, logs | Compose, app CLI |
 | LLM (if any) | Prompt injection, exfiltration, RAG isolation, agent action classes (`offline-llm-orchestrator`) | Payload corpus |
 

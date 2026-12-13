@@ -33,6 +33,15 @@ One row per check. IDs are stable: reports from different runs compare by ID, an
 | FUN-06 | Existing end-to-end suite (`frontend/e2e/`) | All tests pass | medium | S |
 | FUN-07 | Embedded help | Every page opens its help section from `(?)`; no broken help link | low | S |
 | FUN-08 | Data view states | Each data view shows a loading state, an empty state with its action, and an error state (API answer intercepted) | low | S |
+| FUN-09 | Functional plan exists | `qualification/test-plan.md` ([template](test-plan.md)) lists every acceptance criterion of the specification with a test ID or a reason in Exclusions | medium | B |
+| FUN-10 | Operations × roles (plan §2) | Each allowed operation returns the documented result, persisted in the database and audited when the specification says so | per priority | B |
+| FUN-11 | Data variations (plan §3) | Valid boundary values are accepted and stored unchanged (Unicode round trip); invalid ones get `422` with a field error | medium | S |
+| FUN-12 | State transitions (plan §4) | Allowed transitions succeed; forbidden ones are refused (`409` or `422`) and leave the object unchanged | high | S |
+| FUN-13 | Error paths (plan §5) | Each documented error and dependency outage gives the documented behaviour; concurrent edits lose no update | medium | S |
+| FUN-14 | User journeys (plan §6) | Each journey completes in the UI and its result is visible in the API and in the database | high | S |
+| FUN-15 | Lists (plan §7) | Pagination returns each row once across pages; each sort and filter gives the same rows as the equivalent database query; exports match the list | medium | S |
+
+Checks generated from the plan use the ID `FUN-<feature>-<n>` and carry `feature` and `criterion`; FUN-10 to FUN-15 summarise them per plan section.
 
 ## API (API)
 Run per role with the seeded dataset. Every request goes through the TLS entry point, like a browser.

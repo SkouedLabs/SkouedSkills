@@ -14,6 +14,7 @@ This skill tests and reports; it does not fix. Findings become tasks, and `/rewo
 - [reference/compose.qualification.yml](reference/compose.qualification.yml) and [reference/compose.qualification-auth.yml](reference/compose.qualification-auth.yml): compose overlays for the test runner, ZAP, the test PKI and the identity servers.
 - [reference/runner.Dockerfile](reference/runner.Dockerfile): test runner image (Python, pytest, httpx, Playwright).
 - [reference/overflow-check.js](reference/overflow-check.js): layout overflow detection run in each page by the UI layer.
+- [reference/test-plan.md](reference/test-plan.md): template of the application-specific functional test plan.
 - [reference/results-schema.md](reference/results-schema.md): the `results.json` format.
 - [scripts/build_report.py](scripts/build_report.py): builds the HTML report from `results.json` (Python standard library only).
 
@@ -32,7 +33,7 @@ The authorized scope is the user's own project, run on this machine for the qual
 
 ## 2. Procedure
 1. **Read** `CLAUDE.md`, `docs/specification.md`, `docs/progress.md`, `README.md`, the compose files, `.env.example`, the OpenAPI document or route table, the frontend routes, and the existing tests and CI. Without a specification, propose `/rework-project` first (it writes one), or qualify against the README and the code and say in the report that traceability is weak.
-2. **Plan.** Keep the layers that apply (§3): no frontend means no UI layer; no AI feature means no LLM layer. Depth follows the specification: ASVS L1 runs the checks marked baseline in the catalogue; L2 (default) runs the full catalogue; L3 or sensitivity level 3 adds the intrusive level and the zero-trust checks. Confirm with one `AskUserQuestion` call:
+2. **Plan.** Build the functional test plan first (§2a). Keep the layers that apply (§3): no frontend means no UI layer; no AI feature means no LLM layer. Depth follows the specification: ASVS L1 runs the checks marked baseline in the catalogue; L2 (default) runs the full catalogue; L3 or sensitivity level 3 adds the intrusive level and the zero-trust checks. Confirm with one `AskUserQuestion` call:
    - layers (multi-select, every applicable layer selected by default);
    - identity servers: OIDC and LDAPS, OIDC only, LDAPS only, or none (default: what the specification uses);
    - intrusion level: payload suites and ZAP baseline (default), or also ZAP active scan and sqlmap on the qa stack;
@@ -51,13 +52,25 @@ The authorized scope is the user's own project, run on this machine for the qual
 9. **Tear down:** `docker compose -p <slug>-qa <same -f and --env-file options> down -v --remove-orphans`, then check that `docker ps -a --filter label=com.docker.compose.project=<slug>-qa` lists nothing. Keep the report folder.
 10. **Present** the verdict, the counts, the critical and high findings, the implementation gaps and the proposed tasks, with the report path. Ask whether to record the tasks in `docs/progress.md` (§6) and whether to start `/rework-project`.
 
+### 2a. Functional test plan (application-specific)
+The security layers test how the application resists attacks. The functional plan tests what the application is for. It is written to `qualification/test-plan.md` from the project's own documents, following [reference/test-plan.md](reference/test-plan.md), then shown to the user with the layer plan in step 2.
+1. **One entry per acceptance criterion** of every feature in `docs/specification.md`, with its feature ID and a test ID (`FUN-<feature>-<n>`). A criterion without a test is reported as `not tested`, never as covered.
+2. **Operations × roles:** every operation the specification or the API exposes, run for each role it names, plus one role it does not name (expected refusal).
+3. **Data variations per input:** the boundaries of each validated field (empty, minimum, maximum, one over the maximum, wrong type, Unicode, long text); for forms with several fields, pairwise combinations, not the full product.
+4. **State transitions:** every status or lifecycle the specification defines (created, edited, archived, deleted, and the forbidden transitions between them).
+5. **Error paths:** each documented error, each dependency down (§3, Operations), concurrent edits of the same object.
+6. **User journeys (UI):** each standard page type of the project's blueprint (list, detail, form, dashboard, settings) driven end to end on seeded data, with the result checked in the API and in the database, not only on screen.
+7. **Pagination, sorting, filtering, export:** each combination the UI offers, on a dataset larger than one page.
+
+"All possible tests" means every item above, to the depth the specification and the intrusion level allow. It does not mean the full cartesian product of inputs, which no run can finish; the plan states what was left out and why. The plan is part of the report: each check carries its feature ID and criterion ID, and the report shows, per feature, how many criteria were tested, passed and not tested.
+
 A later run gets a new folder. Compare its `results.json` with the previous one and list the checks that changed status (fixed, regressed, newly tested).
 
 ## 3. Layers
 | Layer | Covers | Main tools |
 |---|---|---|
 | Static | Dependencies, SAST, secrets in tree and history, Dockerfiles and compose, gap search | pip-audit, npm audit, Trivy, semgrep or bandit, gitleaks |
-| Functional | Existing suites; each acceptance criterion of each feature traced to a check | pytest, vitest, Playwright |
+| Functional | The functional plan (§2a): every acceptance criterion, operations × roles, data variations, state transitions, error paths, journeys; plus the project's existing suites | pytest, vitest, Playwright |
 | API | Every operation end to end on seeded data per role, parameter variations, error format, schema conformance | pytest + httpx, Schemathesis |
 | UI | Routes × viewports × themes: overflow, console errors, failed requests, accessibility, keyboard, long content, screenshots | Playwright, axe-core, `overflow-check.js` |
 | Authentication | Local sign-in, MFA (TOTP, WebAuthn), sessions, reset, bootstrap admin; OIDC and LDAPS against throwaway servers | Playwright, httpx, Keycloak, LDAP server |
@@ -103,7 +116,7 @@ qualification/
 - **Status:** `pass`, `fail`, `not_implemented`, `skipped`, `blocked`.
 - **Severity:** `critical` (authentication bypass, exploitable injection, plaintext secrets, declared-encrypted data stored in clear), `high` (access to another user's objects, stored XSS, admin MFA not enforced in a production configuration, a dependency with a known exploited vulnerability), `medium` (missing header, overflow hiding an action, missing rate limit), `low` (cosmetic overflow, minor accessibility issue), `info`.
 - **Verdict** (computed by the builder): `not qualified` when a critical or high check fails, a declared measure is contradicted or a feature marked done does not work; `qualified with reservations` when other checks fail or a critical or high check was skipped or blocked; `qualified` otherwise.
-- **Features:** each feature of the specification gets a verified status from its checks: pass, partial, fail, not implemented or not tested.
+- **Features:** each feature of the specification gets a verified status from its checks: pass, partial, fail, not implemented or not tested. The feature also shows its coverage: acceptance criteria tested out of total.
 - **Measures:** each security measure of the specification is `verified`, `contradicted` or `not_verified`, with the checks behind it.
 - **Tasks:** one per root cause, not one per failing check. Type `fix` (existing behaviour broken), `rework` (works but breaks a skill rule or the layout) or `feature` (missing or stub), with severity, feature ID, source checks and a suggested change, ordered by severity.
 - **Report:** one self-contained HTML file with no JavaScript and no external resource, a CSP in a meta tag, every value escaped, light and dark themes, printable; images from `artifacts/` embedded below a size cap.

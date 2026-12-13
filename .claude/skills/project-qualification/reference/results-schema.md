@@ -10,7 +10,7 @@ One file per run in `qualification/reports/<run-id>/results.json`, UTF-8. `build
 | `run` | object | yes | `id` (required, `YYYYMMDD-HHMMSS`), `started`, `finished` (UTC ISO 8601), `asvs_level` (`L1`, `L2`, `L3`), `sensitivity_level` (1–3), `intrusive` (boolean), `layers` (list of layer names), `operator` |
 | `scope` | object | yes | `targets` (list of URLs or service names tested), `excluded` (list), `notes` |
 | `environment` | list | no | `{name, version, image}`: container engine, compose, each tool with its image digest |
-| `features` | list | no | `{id, title, priority, claimed}`: `priority` `must`, `should` or `could`; `claimed` is the status in `docs/progress.md` (`done`, `in progress`, `planned`) |
+| `features` | list | no | `{id, title, priority, claimed}`: `priority` `must`, `should` or `could`; `claimed` is the status in `docs/progress.md` (`done`, `in progress`, `planned`); `criteria` lists the acceptance criteria from the specification as `{id, title}` (`F-01-AC2`) |
 | `measures` | list | no | `{id, title, source, status, checks, note}`: `status` `verified`, `contradicted` or `not_verified`; `source` says where it is declared (`specification §6`, `CLAUDE.md`) |
 | `categories` | list | yes | `{id, title, checks}`, in catalogue order |
 | `implementation_gaps` | list | no | see below |
@@ -24,6 +24,7 @@ One file per run in `qualification/reports/<run-id>/results.json`, UTF-8. `build
 | `status` | yes | `pass`, `fail`, `not_implemented`, `skipped`, `blocked` |
 | `severity` | yes for `fail` and `not_implemented` | `critical`, `high`, `medium`, `low`, `info`; for other statuses, the severity the check would have |
 | `feature` | no | Feature ID (`F-03`) or list of IDs |
+| `criterion` | no | Acceptance criterion ID (`F-03-AC1`) the check covers; required for `FUN-*` checks |
 | `asvs` | no | ASVS requirement (`V3.4.1`) |
 | `steps` | no | What was done, reproducible |
 | `expected`, `actual` | no | Expected and observed results |
@@ -42,6 +43,7 @@ One file per run in `qualification/reports/<run-id>/results.json`, UTF-8. `build
 ## Rules
 - Write the file as checks run, so an interrupted run still has a report.
 - A check that did not run is `skipped` or `blocked` with a `reason`, never `pass`.
+- Coverage is computed, never written: a criterion is tested when at least one of its checks ran (`pass`, `fail` or `not_implemented`) and passed when all of its checks pass. A feature claimed `done` with an untested criterion adds a reservation to the verdict.
 - Evidence is short: the lines that prove the result, not whole responses. Long tool outputs go to `artifacts/` as files.
 - Images embedded in the report: PNG, JPEG, GIF or WebP inside the run folder, under the size cap (`--max-image-kb`, 1500 by default). Other artifacts are linked, not embedded.
 - No secret, real personal data or production hostname in any field. The builder masks common token and cookie patterns again, as a second barrier.
@@ -54,8 +56,13 @@ One file per run in `qualification/reports/<run-id>/results.json`, UTF-8. `build
   "run": {"id": "20261212-143000", "asvs_level": "L2", "sensitivity_level": 2, "intrusive": false,
           "layers": ["static", "api"]},
   "scope": {"targets": ["https://app.qa.test:8443"], "excluded": [], "notes": "Throwaway qa stack"},
-  "features": [{"id": "F-01", "title": "Projects list", "priority": "must", "claimed": "done"}],
+  "features": [{"id": "F-01", "title": "Projects list", "priority": "must", "claimed": "done",
+                "criteria": [{"id": "F-01-AC1", "title": "A user sees only their own projects"}]}],
   "categories": [
+    {"id": "fun", "title": "Functional", "checks": [
+      {"id": "FUN-F-01-1", "title": "Own projects only", "status": "pass", "severity": "high",
+       "feature": "F-01", "criterion": "F-01-AC1", "steps": "GET /api/v1/projects as qa.user1 and qa.user2"}
+    ]},
     {"id": "api", "title": "API", "checks": [
       {"id": "API-06", "title": "Pagination and page size", "status": "fail", "severity": "medium",
        "feature": "F-01", "steps": "GET /api/v1/projects?page_size=500 as qa.user1",

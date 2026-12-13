@@ -23,12 +23,12 @@ On an existing project: apply the rules to new code; propose (do not silently pe
 ### Default stack (new projects)
 | Layer | Default |
 |---|---|
-| Backend | Python 3.14 (`python:3.14-slim`) |
-| Frontend build | Node.js 26 (`node:26-alpine`) |
+| Backend | Python 3.14 (`python:3.14-alpine`) |
+| Frontend build | Node.js 26 (`node:26-alpine`), build stage only |
 | Database | PostgreSQL 18 (`postgres:18-alpine`) |
-| Frontend runtime | `nginxinc/nginx-unprivileged` (static files, unprivileged) |
+| Frontend runtime | `nginxinc/nginx-unprivileged:stable-alpine` (static files, unprivileged) |
 
-Tags are used during development; every image is pinned by digest before production (`secure-app-scaffolder`). An existing project keeps its own versions: propose an upgrade, never perform it silently.
+Every service uses the most minimal image that runs it, Alpine by default. If the user has a Docker account with access to Docker Hardened Images (`dhi.io`), the hardened equivalent of each base is used instead (exact tags confirmed on `dhi.io`); the choice is asked during `project-discovery`. Tags are used during development; every image is pinned by digest before production (`secure-app-scaffolder`). An existing project keeps its own versions: propose an upgrade, never perform it silently.
 
 ### New project command
 ```

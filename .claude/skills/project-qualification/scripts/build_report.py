@@ -151,6 +151,18 @@ def validate(data: object) -> list[str]:
         for ki, check in enumerate(cat["checks"]):
             _validate_check(check, f"categories[{ci}].checks[{ki}]", errors)
     _validate_lists(data, errors)
+    for fi, feat in enumerate(data.get("features") or []):
+        criteria = feat.get("criteria", []) if isinstance(feat, dict) else []
+        if not isinstance(criteria, list):
+            errors.append(f"features[{fi}].criteria must be a list")
+            continue
+        for ci, crit in enumerate(criteria):
+            where = f"features[{fi}].criteria[{ci}]"
+            if not isinstance(crit, dict):
+                errors.append(f"{where}: must be an object")
+                continue
+            _need(crit, "id", str, where, errors)
+            _need(crit, "title", str, where, errors)
     return errors[:50]
 
 
@@ -165,6 +177,19 @@ def _features_of(check: dict) -> list[str]:
     if isinstance(value, list):
         return [str(v) for v in value]
     return [str(value)] if value else []
+
+
+def coverage(feature: dict, checks: list[dict]) -> tuple[int, int, int]:
+    """Return (criteria, tested, passed) for a feature; a criterion is tested when one of its checks ran."""
+    criteria = feature.get("criteria") or []
+    tested = passed = 0
+    for crit in criteria:
+        own = [c["status"] for c in checks if c.get("criterion") == crit["id"]]
+        if any(s not in NOT_RUN for s in own):
+            tested += 1
+        if own and all(s == "pass" for s in own):
+            passed += 1
+    return len(criteria), tested, passed
 
 
 def feature_status(feature_id: str, checks: list[dict]) -> str:
@@ -196,6 +221,10 @@ def verdict(data: dict, checks: list[dict]) -> tuple[str, list[str]]:
             blocking.append(f"Feature marked done does not work: {f['id']} {f['title']}")
         elif status == "not_tested":
             reserved.append(f"Feature not tested: {f['id']} {f['title']}")
+        else:
+            total, tested, _ = coverage(f, checks)
+            if f.get("claimed") == "done" and tested < total:
+                reserved.append(f"Feature marked done has untested criteria: {f['id']} ({tested}/{total} tested)")
     other = [c for c in checks if c["status"] in FAILING and c.get("severity") not in SERIOUS]
     if other:
         reserved.append(f"{len(other)} other finding(s)")
@@ -335,12 +364,15 @@ def render_features(data: dict, checks: list[dict]) -> str:
     rows = []
     for f in data.get("features", []):
         related = [c["id"] for c in checks if f["id"] in _features_of(c)]
+        total, tested, passed = coverage(f, checks)
+        criteria = f"{tested}/{total} tested, {passed} passed" if total else "no criteria listed"
         rows.append([
             f'<td class="id">{esc(f["id"])}</td>', f"<td>{esc(f['title'])}</td>",
             f"<td>{esc(f.get('priority', ''))}</td>", f"<td>{esc(f.get('claimed', ''))}</td>",
-            f"<td>{badge(feature_status(f['id'], checks))}</td>", f'<td class="detail">{esc(", ".join(related))}</td>',
+            f"<td>{badge(feature_status(f['id'], checks))}</td>", f"<td>{esc(criteria)}</td>",
+            f'<td class="detail">{esc(", ".join(related))}</td>',
         ])
-    return table(["ID", "Feature", "Priority", "Progress file", "Verified", "Checks"], rows, "No feature listed.")
+    return table(["ID", "Feature", "Priority", "Progress file", "Verified", "Criteria", "Checks"], rows, "No feature listed.")
 
 
 def render_measures(data: dict) -> str:
